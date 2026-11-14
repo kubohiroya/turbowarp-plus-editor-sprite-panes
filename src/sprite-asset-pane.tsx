@@ -1,4 +1,5 @@
 import React from 'react';
+import {PenIcon} from './pen-icon.tsx';
 import {observeTileNameTitles} from './native-tile-title.ts';
 import {SpritePropertiesPanel, type SpritePropertiesPanelProps} from './sprite-properties.tsx';
 import {cloudVariablePrefix, type SpriteVariableEdit, type SpriteVariableEditError} from '@kubohiroya/turbowarp-plus-editor-project-model/sprite-variable-edit';
@@ -296,9 +297,6 @@ type VariableLabels = ReturnType<typeof labelsFor>;
 
 const iconProps = {viewBox: '0 0 16 16', 'aria-hidden': true, focusable: false} as const;
 const PlusIcon = () => <svg {...iconProps} className="tw-sprite-variables__icon"><path d="M8 3.5v9M3.5 8h9" /></svg>;
-const PenIcon = () => <svg {...iconProps} className="tw-sprite-variables__icon">
-    <path d="M10.6 2.9l2.5 2.5-7.4 7.4-3.2.7.7-3.2z M9.3 4.2l2.5 2.5" />
-</svg>;
 const TrashIcon = () => <svg {...iconProps} className="tw-sprite-variables__icon">
     <path d="M2.8 4.3h10.4M6.3 4.3V2.8h3.4v1.5M4.2 4.3l.7 8.9h6.2l.7-8.9M6.8 6.8v4.1M9.2 6.8v4.1" />
 </svg>;

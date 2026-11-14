@@ -40,7 +40,7 @@ function render(t: TestContext, props: object) {
 
 const text = (nodes: Iterable<Element>) => [...nodes].map(node => node.textContent.trim());
 
-test('the pane lists what the sprite sends and receives, with the block and the script', t => {
+test('the block column adds script context only when the block is below the first block', t => {
     const sent = use({});
     const received = use({direction: 'receive', blockId: 'block-2', scriptId: 'block-2',
         scriptOpcode: 'event_whenbroadcastreceived', scriptMessageName: 'go'});
@@ -55,10 +55,17 @@ test('the pane lists what the sprite sends and receives, with the block and the 
     assert.deepEqual([...container.querySelectorAll('section[aria-label]')]
         .map(node => node.getAttribute('aria-label')),
     ['メッセージ', '送信', '受信', 'この作品の他の場所のメッセージ']);
-    const rows = [...container.querySelectorAll('tbody tr')].map(row => text(row.querySelectorAll('th, td')));
+    for (const table of container.querySelectorAll('table')) {
+        assert.deepEqual(text(table.querySelectorAll('thead th')), ['メッセージ', 'ブロック']);
+    }
+    const rows = [...container.querySelectorAll('tbody tr')].map(row => ({
+        name: row.querySelector('th').textContent.trim(),
+        block: row.querySelector('td').firstChild.textContent.trim(),
+        context: row.querySelector('td small')?.textContent
+    }));
     assert.deepEqual(rows, [
-        ['go', '「go」を送る', '緑の旗が押されたとき'],
-        ['go', '「go」を受け取ったとき', '「go」を受け取ったとき']
+        {name: 'go', block: '「go」を送る', context: '「緑の旗が押されたとき」から始まるスクリプト'},
+        {name: 'go', block: '「go」を受け取ったとき', context: undefined}
     ]);
     assert.equal(container.querySelector('.tw-sprite-messages__empty').textContent,
         'この作品のメッセージはすべてここで使われています。');
@@ -70,7 +77,7 @@ test('a send that waits is told apart from a plain send', t => {
         data: {targetId: 'cat', isStage: false, sends: [sent], receives: [], elsewhere: [],
             messages: [message({sends: [sent]})]}
     });
-    assert.deepEqual(text(container.querySelectorAll('tbody td')).slice(0, 1), ['「go」を送って待つ']);
+    assert.equal(container.querySelector('tbody td').firstChild.textContent.trim(), '「go」を送って待つ');
 });
 
 test('a message sent but never received, and one the sprite does not use, are marked', t => {
@@ -106,7 +113,8 @@ test('renaming refuses a name another message already has and reports why', t =>
     });
 
     const button = [...container.querySelectorAll('tbody button')]
-        .find(node => node.textContent === '名前を変更');
+        .find(node => node.textContent.trim() === 'メッセージ名を変更');
+    assert.ok(button.querySelector('svg[aria-hidden="true"]'));
     act(() => button.dispatchEvent(new window.MouseEvent('click', {bubbles: true})));
     assert.equal(container.querySelector('.tw-sprite-messages__hint').textContent,
         'メッセージの名前を変えると、作品全体で変わります。');
