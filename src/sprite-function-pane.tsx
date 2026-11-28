@@ -756,7 +756,7 @@ const english = {
     add: 'Add a new function',
     addName: 'Function name',
     addKind: 'Kind',
-    addKinds: {procedure: 'Standard (My Blocks)', named: 'TurboWarp-Plus named function'} as Record<FunctionKind, string>,
+    addKinds: {procedure: 'Standard (My Blocks)', named: 'TurboWarp Plus named function'} as Record<FunctionKind, string>,
     addSubmit: 'Add',
     cancel: 'Cancel',
     createErrors: {
@@ -811,7 +811,7 @@ const japanese: typeof english = {
     add: '新しい関数を追加',
     addName: '関数名',
     addKind: '種類',
-    addKinds: {procedure: '標準（ブロック定義）', named: 'TurboWarp-Plus の名前付き関数'},
+    addKinds: {procedure: '標準（ブロック定義）', named: 'TurboWarp Plus の名前付き関数'},
     addSubmit: '追加',
     cancel: 'キャンセル',
     createErrors: {
