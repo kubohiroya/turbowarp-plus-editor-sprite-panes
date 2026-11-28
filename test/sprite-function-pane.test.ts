@@ -673,7 +673,7 @@ test('the add button below the list asks for a name and a kind, and opens what i
     act(() => add().click());
     dialog = addDialog(container);
     const radios = dialog.querySelectorAll<HTMLInputElement>('input[type="radio"]');
-    assert.deepEqual([...radios].map(radio => radio.parentElement.textContent), ['標準（ブロック定義）', 'TurboWarp-Plus の名前付き関数']);
+    assert.deepEqual([...radios].map(radio => radio.parentElement.textContent), ['標準（ブロック定義）', 'TurboWarp Plus の名前付き関数']);
     act(() => radios[1].click());
     assert.deepEqual(settings.at(-1), {mode: 'list', order: 'name', direction: 'LR', create: 'named'});
 
