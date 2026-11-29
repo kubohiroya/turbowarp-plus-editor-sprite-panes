@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-plus-editor-sprite-panes",
-  "version": "0.12.1",
+  "version": "0.12.2",
   "description": "Panes of the TurboWarp Plus Editor sprite editor: assets, variables, messages, functions, properties and the section toolbar",
   "type": "module",
   "license": "MPL-2.0",
@@ -69,7 +69,7 @@
     "test:browser": "npm run build && node --test test/*.browser.ts"
   },
   "dependencies": {
-    "@kubohiroya/turbowarp-plus-editor-project-model": "0.2.0"
+    "@kubohiroya/turbowarp-plus-editor-project-model": "0.2.1"
   },
   "peerDependencies": {
     "react": ">=16.14",
