@@ -5,13 +5,15 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {expect, type Page} from '@playwright/test';
 import {openAssetPane} from './asset-pane-browser-host.ts';
+import {dialogFrameImports} from './dialog-frame-browser-routes.ts';
 
 const html = `<!doctype html>
 <meta charset="utf-8">
+<link rel="stylesheet" href="/dialog-styles.css">
 <link rel="stylesheet" href="/sprite-asset-pane.css">
 <script src="/react.umd.js"></script>
 <script src="/react-dom.umd.js"></script>
-<script type="importmap">{"imports":{"react":"/react.js","@kubohiroya/turbowarp-plus-editor-project-model/sprite-variable-edit":"/sprite-variable-edit.js"}}</script>
+<script type="importmap">{"imports":{"react":"/react.js",${dialogFrameImports},"@kubohiroya/turbowarp-plus-editor-project-model/sprite-variable-edit":"/sprite-variable-edit.js"}}</script>
 <main style="width: 680px; height: 460px"></main>
 <script type="module">
 import {SpriteAssetPane} from '/sprite-asset-pane.js';
@@ -83,7 +85,7 @@ test('list editing cancels without writing and commits the edited items once', {
     await edit.click();
     const dialog = page.getByRole('dialog', {name: 'リストを編集：Colors', exact: true});
     assert.equal(await dialog.evaluate(element => getComputedStyle(element, '::backdrop').backgroundColor),
-        'rgba(23, 33, 42, 0.5)');
+        'rgba(0, 0, 0, 0.4)', 'the shared dialog frame draws the backdrop');
     const item = (position: number) => dialog.getByRole('textbox', {name: `項目 ${position}`, exact: true});
     const save = dialog.getByRole('button', {name: '保存', exact: true});
     await expect(item(6)).toHaveValue('白');

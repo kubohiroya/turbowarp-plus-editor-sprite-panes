@@ -425,7 +425,7 @@ function VariableDialog({action, labels, targetName, error, onSubmit, onClose, o
         {errorMessage}
     </>;
     return <PaneDialog title={title} closeLabel={labels.close} onClose={onClose}>
-        <form className="tw-sprite-variables__dialog-body" onSubmit={event => onSubmit(event, list)}>
+        <form onSubmit={event => onSubmit(event, list)}>
             {isCreate ? <>
                 <div className="tw-sprite-variables__creation-tabs" role="tablist" aria-label={labels.type}>
                     {creationTypes.map(type => <button key={type} type="button" role="tab"

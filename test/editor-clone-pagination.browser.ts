@@ -5,13 +5,14 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {expect, type Page} from '@playwright/test';
 import {openAssetPane} from './asset-pane-browser-host.ts';
+import {dialogFrameImports} from './dialog-frame-browser-routes.ts';
 
 const html = `<!doctype html>
 <meta charset="utf-8">
 <link rel="stylesheet" href="/sprite-editor-toolbar.css">
 <script src="/react.umd.js"></script>
 <script src="/react-dom.umd.js"></script>
-<script type="importmap">{"imports":{"react":"/react.js","@kubohiroya/turbowarp-plus-editor-project-model/sprite-variable-edit":"/sprite-variable-edit.js"}}</script>
+<script type="importmap">{"imports":{"react":"/react.js",${dialogFrameImports},"@kubohiroya/turbowarp-plus-editor-project-model/sprite-variable-edit":"/sprite-variable-edit.js"}}</script>
 <main class="tw-plus-sprite-toolbar"></main>
 <script type="module">
 import {SpriteCloneInspector, SpriteClonePagination} from '/sprite-clone-inspector.js';

@@ -3,12 +3,13 @@
 import {test} from 'node:test';
 import {expect} from '@playwright/test';
 import {openAssetPane} from './asset-pane-browser-host.ts';
+import {dialogFrameImports} from './dialog-frame-browser-routes.ts';
 
 const html = `<!doctype html><meta charset="utf-8">
 <link rel="stylesheet" href="/sprite-asset-pane.css">
 <script src="/react.umd.js"></script>
 <script src="/react-dom.umd.js"></script>
-<script type="importmap">{"imports":{"react":"/react.js","@kubohiroya/turbowarp-plus-editor-project-model/sprite-variable-edit":"/sprite-variable-edit.js"}}</script>
+<script type="importmap">{"imports":{"react":"/react.js",${dialogFrameImports},"@kubohiroya/turbowarp-plus-editor-project-model/sprite-variable-edit":"/sprite-variable-edit.js"}}</script>
 <main style="width: 680px; height: 460px"></main>
 <script type="module">
 import {SpriteAssetPane} from '/sprite-asset-pane.js';

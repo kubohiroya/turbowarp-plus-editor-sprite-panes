@@ -5,6 +5,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {test} from 'node:test';
 import {chromium} from '@playwright/test';
+import {dialogFrameImports, dialogFrameRoute} from './dialog-frame-browser-routes.ts';
 
 const require = createRequire(import.meta.url);
 const messageScanner = require.resolve('@kubohiroya/turbowarp-plus-editor-project-model/project-messages');
@@ -28,8 +29,9 @@ async function openPane(t) {
         if (pathname === '/') return route.fulfill({contentType: 'text/html', body: `<!doctype html><html lang="ja">
             <link rel="stylesheet" href="/pane.css"><style>#root{width:600px;height:400px}</style><div id="root"></div>
             <script src="/react-umd.js"></script><script src="/react-dom-umd.js"></script>
-            <script type="importmap">{"imports":{"react":"/react.js"}}</script></html>`});
-        if (pathname === '/react.js') return route.fulfill({contentType: 'application/javascript', body: 'export default window.React;'});
+            <script type="importmap">{"imports":{"react":"/react.js",${dialogFrameImports}}}</script></html>`});
+        const frame = await dialogFrameRoute(pathname);
+        if (frame) return route.fulfill(frame);
         const file = files.get(pathname);
         return file ? route.fulfill({body: await readFile(file), contentType: pathname.endsWith('.css') ? 'text/css' : 'application/javascript'}) :
             route.fulfill({status: 404});

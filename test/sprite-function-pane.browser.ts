@@ -4,6 +4,7 @@ import {mkdir, readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {chromium, expect, type Page} from '@playwright/test';
+import {dialogFrameImports, dialogFrameRoute} from './dialog-frame-browser-routes.ts';
 
 const require = createRequire(import.meta.url);
 const origin = 'http://sprite-function-pane.test';
@@ -18,7 +19,7 @@ main { width: 680px; height: 460px; }
 </style>
 <script src="/react.umd.js"></script>
 <script src="/react-dom.umd.js"></script>
-<script type="importmap">{"imports":{"react":"/react.js","@kubohiroya/turbowarp-plus-editor-project-model/project-messages":"/project-messages.js"}}</script>
+<script type="importmap">{"imports":{"react":"/react.js",${dialogFrameImports},"@kubohiroya/turbowarp-plus-editor-project-model/project-messages":"/project-messages.js"}}</script>
 <main></main>
 <script type="module">
 import {SpriteFunctionPane, FunctionFlowToggle, FunctionRelationToggles} from '/dist/sprite-function-pane.js';
@@ -131,6 +132,8 @@ async function openPage(t: TestContext): Promise<Page> {
     await page.route(origin + '/**', async route => {
         const {pathname} = new URL(route.request().url());
         if (pathname === '/') return route.fulfill({contentType: 'text/html', body: html});
+        const frame = await dialogFrameRoute(pathname);
+        if (frame) return route.fulfill(frame);
         if (pathname === '/react.js') {
             return route.fulfill({contentType: 'application/javascript', body: 'export default window.React;'});
         }

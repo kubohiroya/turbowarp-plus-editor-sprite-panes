@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test, {type TestContext} from 'node:test';
 import {JSDOM} from 'jsdom';
 import React, {act} from 'react';
-import {callGraphHighlight, callGraphNodeSize, FunctionFlowToggle, FunctionRelationToggles, functionLabel, layoutCallGraph, orderFunctions, readTargetFunctions, SpriteFunctionPane, wrapTextLines} from '../dist/sprite-function-pane.js';
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 const dom = new JSDOM('<main></main>', {pretendToBeVisual: true});
@@ -11,7 +10,11 @@ Object.assign(globalThis, {
     window, document: window.document, Node: window.Node, HTMLElement: window.HTMLElement,
     Event: window.Event, MouseEvent: window.MouseEvent, WheelEvent: window.WheelEvent
 });
+// react-dom decides whether it needs its legacy input polyfill when it is first loaded, and the pane
+// loads it through the shared dialog frame, so both are imported once the document exists.
 const {createRoot} = await import('react-dom/client');
+const {callGraphHighlight, callGraphNodeSize, FunctionFlowToggle, FunctionRelationToggles, functionLabel, layoutCallGraph,
+    orderFunctions, readTargetFunctions, SpriteFunctionPane, wrapTextLines} = await import('../dist/sprite-function-pane.js');
 
 const fn = (id: string, proccode: string, x: number, y: number, patch: object = {}) =>
     ({id, kind: 'procedure', proccode, argumentNames: [], warp: false, x, y, calls: 1, scriptCalls: 1, callees: [], ...patch});
@@ -30,6 +33,9 @@ function render(t: TestContext, props: object) {
     });
     return {container, draw};
 }
+
+/** A dialog's accessible name: the shared frame names it by its title. */
+const dialogName = (dialog: Element) => dialog.ownerDocument.getElementById(dialog.getAttribute('aria-labelledby')).textContent;
 
 const names = (container: Element) =>
     [...container.querySelectorAll('.tw-sprite-functions__name')].map(node => node.textContent);
@@ -121,12 +127,12 @@ test('without a host opener a function picked in the list opens in the dialog', 
         }
     });
     act(() => container.querySelector<HTMLButtonElement>('.tw-sprite-functions__open').click());
-    assert.equal(container.querySelector('dialog').getAttribute('aria-label'), 'alpha のコード');
+    assert.equal(dialogName(container.querySelector('dialog')), 'alpha のコード');
     assert.deepEqual(mounts, ['cat/a/true']);
     // An inactive view gets a read-only editor.
     draw({editable: false});
     assert.deepEqual(mounts, ['cat/a/true', 'cat/a/false']);
-    act(() => container.querySelector<HTMLButtonElement>('.tw-sprite-functions__close').click());
+    act(() => container.querySelector<HTMLButtonElement>('.tw-plus-dialog__close').click());
     assert.equal(container.querySelector('dialog'), null);
     assert.deepEqual(disposed, ['a', 'a']);
 });
@@ -215,10 +221,10 @@ test('the graph mode draws nodes and opens a function in a dialog editor', t => 
 
     act(() => container.querySelector<HTMLButtonElement>('[data-function-key="draw"]').click());
     const dialog = container.querySelector('dialog');
-    assert.equal(dialog.getAttribute('aria-label'), 'draw (size) のコード');
+    assert.equal(dialogName(dialog), 'draw (size) のコード');
     assert.ok(dialog.hasAttribute('open'));
     assert.deepEqual(mounts, ['cat/draw/true']);
-    const close = dialog.querySelector<HTMLButtonElement>('.tw-sprite-functions__close');
+    const close = dialog.querySelector<HTMLButtonElement>('.tw-plus-dialog__close');
     assert.equal(close.getAttribute('aria-label'), '閉じる');
     assert.equal(close.textContent, '', 'the close button shows an X icon, not the word');
     act(() => close.click());
@@ -666,8 +672,8 @@ test('the add button below the list asks for a name and a kind, and opens what i
     assert.equal(addDialog(container), null, 'the dialog closes once the function is made');
     // The host refreshes the data with the new function, which then opens.
     draw({data: {targetId: 'cat', isStage: false, functions: [fn('jump', 'jump', 0, 0), fn('new-hop', 'hop', 0, 50)]}});
-    assert.equal(container.querySelector('dialog').getAttribute('aria-label'), 'hop のコード');
-    act(() => container.querySelector<HTMLButtonElement>('.tw-sprite-functions__close').click());
+    assert.equal(dialogName(container.querySelector('dialog')), 'hop のコード');
+    act(() => container.querySelector<HTMLButtonElement>('.tw-plus-dialog__close').click());
 
     // The kind picked is remembered for the next time.
     act(() => add().click());
@@ -690,11 +696,11 @@ test('the add button below the list asks for a name and a kind, and opens what i
     assert.equal(dialog.querySelector('[role="alert"]').textContent,
         '拡張機能「TurboWarp-Named-Functions」を読み込めませんでした。');
 
-    act(() => dialog.querySelector<HTMLButtonElement>('.tw-sprite-functions__add-actions button[type="button"]').click());
+    act(() => dialog.querySelector<HTMLButtonElement>('[data-dialog-action="cancel"]').click());
     assert.equal(addDialog(container), null, 'cancel closes it');
     act(() => add().click());
     assert.ok(addDialog(container).querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].checked);
-    act(() => addDialog(container).querySelector<HTMLButtonElement>('.tw-sprite-functions__close').click());
+    act(() => addDialog(container).querySelector<HTMLButtonElement>('.tw-plus-dialog__close').click());
 
     draw({editable: false});
     assert.ok(add().disabled, 'an inactive view cannot add');
@@ -716,7 +722,7 @@ test('in the call graph the add button sits in the bottom left corner, and a new
     await submit(addDialog(container));
     draw({data: {targetId: 'cat', isStage: false, functions: [fn('draw', 'draw', 0, 0),
         fn('made', 'function1', 0, 0, {kind: 'named', scope: 'sprite'})]}});
-    assert.equal(container.querySelector('dialog').getAttribute('aria-label'), 'function1 のコード');
+    assert.equal(dialogName(container.querySelector('dialog')), 'function1 のコード');
     assert.equal(container.querySelector('[data-function-key="made"]').getAttribute('aria-current'), 'true',
         'and is picked out in the graph');
 
@@ -858,10 +864,10 @@ test('the uses of a function open in a dialog, and picking one shows that block 
         return container.querySelector('dialog');
     };
     let dialog = open();
-    assert.equal(dialog.getAttribute('aria-label'), 'jump を使っている箇所');
+    assert.equal(dialogName(dialog), 'jump を使っている箇所');
     assert.deepEqual([...dialog.querySelectorAll('[data-use-block]')].map(node => node.textContent),
         ['緑の旗 が押されたとき の中', 'land の中', 'ハットのないスクリプト の中']);
-    assert.equal(dialog.querySelector('.tw-sprite-functions__close').getAttribute('aria-label'), '閉じる');
+    assert.equal(dialog.querySelector('.tw-plus-dialog__close').getAttribute('aria-label'), '閉じる');
 
     act(() => dialog.querySelector<HTMLButtonElement>('[data-use-block="c1"]').click());
     assert.equal(container.querySelector('dialog'), null, 'picking a use closes the dialog');
@@ -875,7 +881,13 @@ test('the uses of a function open in a dialog, and picking one shows that block 
     act(() => container.querySelector<HTMLButtonElement>('[data-uses-key="land"]').click());
     assert.equal(container.querySelector('dialog .tw-sprite-functions__empty').textContent,
         'この関数を呼んでいるブロックはありません。');
-    act(() => container.querySelector<HTMLButtonElement>('dialog .tw-sprite-functions__close').click());
+    // A click on the backdrop lands on the dialog itself, and leaves it open.
+    act(() => container.querySelector('dialog').dispatchEvent(new window.MouseEvent('click', {bubbles: true})));
+    assert.ok(container.querySelector('dialog'), 'the backdrop does not close the dialog');
+    act(() => container.querySelector('dialog').dispatchEvent(new window.Event('cancel', {cancelable: true})));
+    assert.equal(container.querySelector('dialog'), null, 'Esc closes it as the × does');
+    act(() => container.querySelector<HTMLButtonElement>('[data-uses-key="land"]').click());
+    act(() => container.querySelector<HTMLButtonElement>('dialog .tw-plus-dialog__close').click());
     assert.equal(container.querySelector('dialog'), null);
 });
 

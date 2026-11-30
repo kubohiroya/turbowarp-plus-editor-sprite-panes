@@ -23,6 +23,8 @@ Each pane with a stylesheet exports it as `<pane>.css`. Load it as a global styl
 
 Reading messages and editing variables come from `@kubohiroya/turbowarp-plus-editor-project-model`, so these panes and Plus Editor's project search judge a project the same way.
 
+The panes' dialogs (creating, renaming and deleting a variable, editing a list, renaming a message, a function's uses, its code and adding a function) open in the shared dialog frame of `@kubohiroya/turbowarp-plus-editor-windows`, so the host also loads that package's `styles.css`. The × in the header and Esc close a dialog; a click on the backdrop does not.
+
 React 16.14 or later is supported, because Plus Editor mounts these panes in the GUI's React 16.
 
 ## Verification

@@ -5,6 +5,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {test} from 'node:test';
 import {chromium, expect} from '@playwright/test';
+import {dialogFrameRoute} from './dialog-frame-browser-routes.ts';
 
 const require = createRequire(import.meta.url);
 const messageScanner = require.resolve('@kubohiroya/turbowarp-plus-editor-project-model/project-messages');
@@ -31,9 +32,8 @@ async function openExample(t) {
         if (pathname === '/project-messages.js') return route.fulfill({contentType: 'application/javascript', body: await readFile(messageScanner)});
         if (pathname === '/dist/message-call-graph.js') return route.fulfill({contentType: 'application/javascript',
             body: (await readFile(new URL('../dist/message-call-graph.js', import.meta.url), 'utf8')).replace("'@kubohiroya/turbowarp-plus-editor-project-model/project-messages'", "'/project-messages.js'")});
-        if (pathname === '/example/react.js') {
-            return route.fulfill({contentType: 'application/javascript', body: 'export default window.React;'});
-        }
+        const frame = await dialogFrameRoute(pathname);
+        if (frame) return route.fulfill(frame);
         const filename = files.get(pathname);
         if (!filename) return route.fulfill({status: 404});
         return route.fulfill({
