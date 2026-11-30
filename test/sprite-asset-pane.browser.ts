@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {openAssetPane} from './asset-pane-browser-host.ts';
+import {dialogFrameImports} from './dialog-frame-browser-routes.ts';
 
 const html = `<!doctype html>
 <link rel="stylesheet" href="/sprite-asset-pane.css">
 <script src="/react.umd.js"></script>
 <script src="/react-dom.umd.js"></script>
-<script type="importmap">{"imports":{"react":"/react.js","@kubohiroya/turbowarp-plus-editor-project-model/sprite-variable-edit":"/sprite-variable-edit.js"}}</script>
+<script type="importmap">{"imports":{"react":"/react.js",${dialogFrameImports},"@kubohiroya/turbowarp-plus-editor-project-model/sprite-variable-edit":"/sprite-variable-edit.js"}}</script>
 <main style="width: 350px; height: 340px"></main>
 <script type="module">
 import {SpriteAssetPane} from '/sprite-asset-pane.js';
@@ -148,7 +149,14 @@ test('variable create, rename and delete open a Scratch-style modal dialog', asy
     assert.equal(await opacity(), '1');
     await renameButton.press('Enter');
     const rename = page.getByRole('dialog', {name: '変数名を変更'});
-    assert.equal(await rename.getByLabel('新しい変数名:').inputValue(), 'Speed');
+    const renameInput = rename.getByLabel('新しい変数名:');
+    assert.equal(await renameInput.inputValue(), 'Speed');
+    assert.equal(await renameInput.evaluate((node: HTMLInputElement) => node.selectionEnd - node.selectionStart), 5,
+        'the name starts selected');
+    // A click on the backdrop leaves the dialog open; only the × and Esc close it.
+    await page.mouse.click(2, 2);
+    await rename.waitFor();
+    assert.equal(await rename.getByRole('button', {name: '閉じる'}).textContent(), '', 'the × has no visible text');
     await page.keyboard.press('Escape');
     await rename.waitFor({state: 'detached'});
 

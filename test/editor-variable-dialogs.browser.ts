@@ -6,12 +6,13 @@ import {test} from 'node:test';
 import {expect, type Locator, type Page} from '@playwright/test';
 import type {SpriteVariableEdit, SpriteVariableEditError} from '@kubohiroya/turbowarp-plus-editor-project-model/sprite-variable-edit';
 import {openAssetPane} from './asset-pane-browser-host.ts';
+import {dialogFrameImports} from './dialog-frame-browser-routes.ts';
 
 const html = `<!doctype html><meta charset="utf-8">
 <link rel="stylesheet" href="/dialog-styles.css">
 <link rel="stylesheet" href="/sprite-asset-pane.css">
 <script src="/react.umd.js"></script><script src="/react-dom.umd.js"></script>
-<script type="importmap">{"imports":{"react":"/react.js","@kubohiroya/turbowarp-plus-editor-project-model/sprite-variable-edit":"/sprite-variable-edit.js"}}</script>
+<script type="importmap">{"imports":{"react":"/react.js",${dialogFrameImports},"@kubohiroya/turbowarp-plus-editor-project-model/sprite-variable-edit":"/sprite-variable-edit.js"}}</script>
 <main style="width: 680px; height: 460px"></main>
 <script type="module">
 import {SpriteAssetPane} from '/sprite-asset-pane.js';
@@ -48,7 +49,7 @@ test('local variable creation shares dialog icons and supports list-tab keyboard
     await expect(variableTab.locator('svg')).toBeVisible();
     await expect(listTab.locator('svg')).toBeVisible();
     assert.equal(await create.evaluate(dialog => getComputedStyle(dialog, '::backdrop').backgroundColor),
-        'rgba(23, 33, 42, 0.5)');
+        'rgba(0, 0, 0, 0.4)', 'the shared dialog frame draws the backdrop');
     const creationIcons = await actionIcons(create);
     assert.equal(creationIcons.length, 2);
     assert.ok(creationIcons.every(icon => icon.startsWith('url(')));

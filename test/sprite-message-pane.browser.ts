@@ -4,15 +4,17 @@ import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {chromium} from '@playwright/test';
+import {dialogFrameImports, dialogFrameRoute} from './dialog-frame-browser-routes.ts';
 
 const require = createRequire(import.meta.url);
 const origin = 'http://sprite-message-pane.test';
 // The message pane is mounted on its own, outside `.tw-sprite-variables`, as the Editor mounts it.
 const html = `<!doctype html>
+<link rel="stylesheet" href="/dialog-styles.css">
 <link rel="stylesheet" href="/sprite-asset-pane.css">
 <script src="/react.umd.js"></script>
 <script src="/react-dom.umd.js"></script>
-<script type="importmap">{"imports":{"react":"/react.js","@kubohiroya/turbowarp-plus-editor-project-model/project-messages":"/project-messages.js"}}</script>
+<script type="importmap">{"imports":{"react":"/react.js",${dialogFrameImports},"@kubohiroya/turbowarp-plus-editor-project-model/project-messages":"/project-messages.js"}}</script>
 <main style="width: 350px; height: 340px"></main>
 <script type="module">
 import {SpriteMessagePane} from '/sprite-message-pane.js';
@@ -41,6 +43,7 @@ async function openPage(t) {
         ['/sprite-message-pane.js', new URL('../dist/sprite-message-pane.js', import.meta.url)],
         ['/project-messages.js', require.resolve('@kubohiroya/turbowarp-plus-editor-project-model/project-messages')],
         ['/sprite-asset-pane.css', new URL('../src/sprite-asset-pane.css', import.meta.url)],
+        ['/dialog-styles.css', require.resolve('@kubohiroya/turbowarp-plus-editor-windows/styles.css')],
         ...['react', 'react-dom'].map(name => [
             `/${name}.umd.js`, path.join(path.dirname(require.resolve(name + '/package.json')), 'umd', name + '.development.js')
         ])
@@ -48,6 +51,8 @@ async function openPage(t) {
     await page.route(origin + '/**', async route => {
         const {pathname} = new URL(route.request().url());
         if (pathname === '/') return route.fulfill({contentType: 'text/html', body: html});
+        const frame = await dialogFrameRoute(pathname);
+        if (frame) return route.fulfill(frame);
         if (pathname === '/react.js') {
             return route.fulfill({contentType: 'application/javascript', body: 'export default window.React;'});
         }

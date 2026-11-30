@@ -123,7 +123,7 @@ function RenameDialog({labels, message, onSubmit, onClose}: {
     const {inputId} = useDialogIds();
     const errorId = inputId + '-error';
     return <PaneDialog title={labels.rename} closeLabel={labels.close} onClose={onClose}>
-        <form className="tw-sprite-variables__dialog-body"
+        <form
             onSubmit={event => {
                 event.preventDefault();
                 const result = onSubmit(String(new FormData(event.currentTarget).get('name') ?? ''));

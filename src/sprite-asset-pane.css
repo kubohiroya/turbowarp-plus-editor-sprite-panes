@@ -453,65 +453,31 @@
     cursor: default;
 }
 
-/* Modal dialog shaped like Scratch's “New Variable” prompt. */
+/*
+ * The content of the pane dialogs. The frame (header, ×, border, backdrop and the action row) is the
+ * shared TurboWarp Plus Editor dialog frame from the windows package; only what sits inside it is styled here.
+ */
 .tw-sprite-variables__dialog {
     /* The dialog carries its own accent: the message pane opens it outside `.tw-sprite-variables`. */
     --tw-variables-accent: var(--looks-secondary, #ff4c4c);
-    box-sizing: border-box;
-    inline-size: min(360px, calc(100vw - 2rem));
-    padding: 0;
-    overflow: hidden;
-    border: 4px solid var(--ui-white-transparent, hsla(0, 100%, 100%, .25));
-    border-radius: .5rem;
-    color: var(--text-primary, #575e75);
-    background: var(--ui-modal-background, #fff);
-    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
-.tw-sprite-variables__dialog * {
-    box-sizing: border-box;
-}
-
-.tw-sprite-variables__dialog::backdrop {
-    background: var(--ui-modal-overlay, hsla(0, 100%, 65%, .9));
-}
-
-.tw-sprite-variables__dialog-header {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    block-size: 3.125rem;
-    padding-inline: 3rem;
-    color: var(--ui-modal-header-foreground, #fff);
-    background: var(--ui-modal-header-background, var(--tw-variables-accent));
-}
-
-.tw-sprite-variables__dialog--list {
-    inline-size: min(38rem, calc(100vw - 2rem));
-    max-block-size: calc(100dvh - 2rem);
-}
-
-.tw-sprite-variables__dialog--list::backdrop,
-.tw-sprite-variables__dialog:has(.tw-sprite-variables__creation-tabs)::backdrop {
-    background: #17212a80;
-}
-
-.tw-sprite-variables__dialog--list[open],
-.tw-sprite-variables__list-form {
+/* The list editor keeps its footer in view: its items scroll, not the whole body. */
+.tw-sprite-variables__dialog--list .tw-plus-dialog__body {
     display: flex;
     flex-direction: column;
-    min-block-size: 0;
 }
 
-.tw-sprite-variables__dialog--list .tw-sprite-variables__dialog-header {
-    flex-shrink: 0;
+.tw-sprite-variables__list-form {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-block-size: 0;
 }
 
 .tw-sprite-variables__list-scroll {
     min-block-size: 0;
     overflow: auto;
-    padding: .75rem 1rem;
 }
 
 .tw-sprite-variables__list-items {
@@ -555,54 +521,14 @@
     justify-content: space-between;
     align-items: center;
     gap: .5rem;
-    padding: .75rem 1rem;
+    margin-block-start: 1rem;
+    padding-block-start: 1rem;
     border-block-start: 1px solid var(--ui-black-transparent, #ccd5e2);
 }
 
-.tw-sprite-variables__list-footer .tw-sprite-variables__dialog-buttons {
+.tw-sprite-variables__list-footer .tw-plus-dialog-actions {
     margin-block-start: 0;
     margin-inline-start: auto;
-}
-
-.tw-sprite-variables__dialog-title {
-    margin: 0;
-    overflow: hidden;
-    font-size: 1rem;
-    font-weight: normal;
-    letter-spacing: .4px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.tw-sprite-variables__dialog-close {
-    position: absolute;
-    inset-inline-end: 1rem;
-    display: grid;
-    place-items: center;
-    inline-size: 1.75rem;
-    block-size: 1.75rem;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    color: inherit;
-    background: var(--ui-black-transparent, hsla(0, 0%, 0%, .15));
-    box-shadow: 0 0 0 2px var(--ui-black-transparent, hsla(0, 0%, 0%, .15));
-    font-size: .8rem;
-    cursor: pointer;
-    transition: transform .15s ease-out;
-}
-
-.tw-sprite-variables__dialog-close .tw-sprite-variables__icon {
-    stroke-width: 2.4;
-}
-
-.tw-sprite-variables__dialog-close:hover {
-    transform: scale(1.1);
-}
-
-.tw-sprite-variables__dialog-body {
-    padding: 1.5rem 2.25rem;
-    background: var(--ui-modal-background, #fff);
 }
 
 .tw-sprite-variables__creation-tabs {
@@ -684,30 +610,6 @@
 
 .tw-sprite-variables__dialog-input + .tw-sprite-variables__dialog-error {
     margin: 0 0 1rem;
-}
-
-.tw-sprite-variables__dialog-buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: .5rem;
-}
-
-.tw-sprite-variables__dialog-button {
-    padding: .75rem 1rem;
-    border: 1px solid var(--ui-black-transparent, hsla(0, 0%, 0%, .15));
-    border-radius: .25rem;
-    color: #000;
-    background: #fff;
-    font: inherit;
-    font-size: .85rem;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.tw-sprite-variables__dialog-button--ok {
-    border-color: var(--tw-variables-accent);
-    color: #fff;
-    background: var(--tw-variables-accent);
 }
 
 .tw-sprite-media--detail {
@@ -1138,49 +1040,12 @@
     outline-offset: 1px;
 }
 
-/* The list of a function's uses: a small dialog like Scratch's prompts, over a quiet backdrop. */
-.tw-sprite-functions__uses {
-    box-sizing: border-box;
-    inline-size: min(26rem, calc(100vw - 2rem));
-    max-block-size: min(32rem, calc(100vh - 2rem));
-    padding: 0;
-    border: 0;
-    border-radius: .5rem;
-    overflow: auto;
-    color: var(--text-primary, #575e75);
-    background: var(--ui-primary, #fff);
-    box-shadow: 0 4px 16px hsla(0, 0%, 0%, .3);
-}
-
-.tw-sprite-functions__uses::backdrop {
-    background: hsla(0, 0%, 0%, .35);
-}
-
-.tw-sprite-functions__uses-header {
-    display: flex;
-    gap: .5rem;
-    align-items: center;
-    padding: .5rem .75rem;
-    border-block-end: 1px solid var(--ui-black-transparent, #ccd5e2);
-    background: var(--ui-secondary, #f2f6ff);
-}
-
-.tw-sprite-functions__uses-header h2 {
-    flex: 1;
-    min-inline-size: 0;
-    margin: 0;
-    overflow: hidden;
-    font-size: .95rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 .tw-sprite-functions__uses-list {
     display: flex;
     flex-direction: column;
     gap: .25rem;
     margin: 0;
-    padding: .5rem;
+    padding: 0;
     list-style: none;
 }
 
@@ -1201,7 +1066,7 @@
 }
 
 .tw-sprite-functions__uses .tw-sprite-functions__empty {
-    margin: .75rem;
+    margin: 0;
 }
 
 .tw-sprite-functions__open:disabled {
@@ -1645,84 +1510,17 @@
     cursor: grabbing;
 }
 
-/* The dialog covers the viewport so that ScratchBlocks popups, placed in page coordinates, line up inside it. */
-.tw-sprite-functions__dialog {
-    box-sizing: border-box;
-    inline-size: 100vw;
-    block-size: 100vh;
-    max-inline-size: none;
-    max-block-size: none;
-    margin: 0;
-    padding: 1.5rem;
-    border: 0;
-    background: transparent;
-}
-
-.tw-sprite-functions__dialog[open] {
-    display: grid;
-    place-items: center;
-}
-
-.tw-sprite-functions__dialog::backdrop {
-    background: hsla(215, 100%, 65%, .9);
-}
-
-.tw-sprite-functions__dialog-body {
+/* The code dialog: badges above an editor that fills the rest of the body. */
+.tw-sprite-functions__dialog .tw-plus-dialog__body {
     display: flex;
     flex-direction: column;
-    inline-size: min(56rem, 100%);
-    block-size: min(40rem, 100%);
-    border-radius: .5rem;
-    overflow: hidden;
-    color: var(--text-primary, #273146);
-    background: var(--ui-white, #fff);
-    box-shadow: 0 0 0 4px hsla(0, 100%, 100%, .25);
+    gap: .75rem;
 }
 
-.tw-sprite-functions__dialog-header {
+.tw-sprite-functions__dialog-badges {
     display: flex;
-    gap: .5rem;
-    align-items: center;
-    padding: .5rem .75rem;
-    color: #fff;
-    background: #ff6680;
-}
-
-.tw-sprite-functions__dialog-header h2 {
-    flex: 1;
-    min-inline-size: 0;
-    margin: 0;
-    overflow: hidden;
-    font-size: 1rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.tw-sprite-functions__dialog-header .tw-sprite-functions__badge {
-    color: var(--text-primary, #273146);
-    background: hsla(0, 100%, 100%, .85);
-}
-
-.tw-sprite-functions__close {
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    color: inherit;
-    background: hsla(0, 0%, 0%, .15);
-    cursor: pointer;
-}
-
-.tw-sprite-functions__close svg {
-    inline-size: 1rem;
-    block-size: 1rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
+    flex-wrap: wrap;
+    gap: .4rem;
 }
 
 .tw-sprite-functions__editor--dialog {
@@ -1799,17 +1597,9 @@
     background: #8a55d7;
 }
 
-.tw-sprite-functions__dialog[data-kind="named"] .tw-sprite-functions__dialog-header {
-    background: #8a55d7;
-}
-
 .tw-sprite-functions__badge[data-kind="named"] {
     color: #fff;
     background: #8a55d7;
-}
-
-.tw-sprite-functions__dialog-header .tw-sprite-functions__badge[data-kind="named"] {
-    color: #8a55d7;
 }
 
 /* Below the list, at the start of the line. */
@@ -2028,7 +1818,6 @@
 .tw-sprite-functions__add-body {
     display: grid;
     gap: .75rem;
-    padding: .75rem;
 }
 
 .tw-sprite-functions__add-name {
@@ -2074,36 +1863,6 @@
     display: flex;
     gap: .4rem;
     align-items: center;
-}
-
-.tw-sprite-functions__add-actions {
-    display: flex;
-    gap: .5rem;
-    justify-content: flex-end;
-    padding: .5rem .75rem .75rem;
-}
-
-.tw-sprite-functions__add-actions button {
-    padding: .4rem .9rem;
-    border: 1px solid var(--ui-black-transparent, #ccd5e2);
-    border-radius: .35rem;
-    color: var(--text-primary, #575e75);
-    background: var(--ui-white, #fff);
-    font: inherit;
-    font-size: .85rem;
-    cursor: pointer;
-}
-
-.tw-sprite-functions__add-actions .tw-sprite-functions__add-submit {
-    border-color: transparent;
-    color: #fff;
-    background: var(--looks-secondary, #855cd6);
-    font-weight: 600;
-}
-
-.tw-sprite-functions__add-actions button:disabled {
-    cursor: default;
-    opacity: .55;
 }
 
 .tw-sprite-functions__create-error {

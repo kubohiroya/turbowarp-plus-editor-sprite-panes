@@ -1,4 +1,5 @@
 import React from 'react';
+import {PlusDialogActions, PlusDialogFrame} from '@kubohiroya/turbowarp-plus-editor-windows';
 import {readMessageCallGraph, type MessageCallGraph, type MessageCallGraphScript} from './message-call-graph.ts';
 
 /**
@@ -959,35 +960,9 @@ function UsesDialog({labels, fn, describe, onPick, onClose}: {
     onPick(use: FunctionUse): void;
     onClose(): void;
 }) {
-    const dialog = React.useRef<HTMLDialogElement>(null);
-    const close = React.useRef(onClose);
-    close.current = onClose;
-    React.useLayoutEffect(() => {
-        const element = dialog.current;
-        if (typeof element.showModal === 'function') element.showModal();
-        else element.setAttribute('open', '');
-        const cancel = (event: Event) => {
-            event.preventDefault();
-            close.current();
-        };
-        element.addEventListener('cancel', cancel);
-        return () => {
-            element.removeEventListener('cancel', cancel);
-            if (element.open && typeof element.close === 'function') element.close();
-        };
-    }, []);
-    const title = labels.uses.replace('%1', () => functionLabel(fn));
     const uses = fn.uses ?? [];
-    return <dialog ref={dialog} className="tw-sprite-functions__uses" aria-label={title} onClick={event => {
-        if (event.target === event.currentTarget) onClose();
-    }}>
-        <header className="tw-sprite-functions__uses-header">
-            <h2>{title}</h2>
-            <button type="button" className="tw-sprite-functions__close" aria-label={labels.close} title={labels.close}
-                onClick={onClose}>
-                <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 4 8 8m0-8-8 8" /></svg>
-            </button>
-        </header>
+    return <PlusDialogFrame className="tw-sprite-functions__uses" size="small" closeLabel={labels.close} onRequestClose={onClose}
+        title={labels.uses.replace('%1', () => functionLabel(fn))}>
         {uses.length ? <ul className="tw-sprite-functions__uses-list">
             {uses.map(use => <li key={use.block}>
                 <button type="button" data-use-block={use.block} onClick={() => onPick(use)}>
@@ -995,50 +970,23 @@ function UsesDialog({labels, fn, describe, onPick, onClose}: {
                 </button>
             </li>)}
         </ul> : <p className="tw-sprite-functions__empty">{labels.noUses}</p>}
-    </dialog>;
+    </PlusDialogFrame>;
 }
 
-/** A full-viewport dialog, so editor popups placed in page coordinates stay inside its focus scope. */
+/** The code of one function, in the full-size dialog frame so the editor gets the room it needs. */
 function FunctionDialog({labels, fn, children, onClose}: {
     labels: Labels;
     fn: SpriteFunction;
     children: React.ReactNode;
     onClose(): void;
 }) {
-    const dialog = React.useRef<HTMLDialogElement>(null);
-    const close = React.useRef(onClose);
-    close.current = onClose;
-    React.useLayoutEffect(() => {
-        const element = dialog.current;
-        if (typeof element.showModal === 'function') element.showModal();
-        else element.setAttribute('open', '');
-        const cancel = (event: Event) => {
-            event.preventDefault();
-            close.current();
-        };
-        element.addEventListener('cancel', cancel);
-        return () => {
-            element.removeEventListener('cancel', cancel);
-            if (element.open && typeof element.close === 'function') element.close();
-        };
-    }, []);
-    const title = functionLabel(fn);
-    return <dialog ref={dialog} className="tw-sprite-functions__dialog" data-kind={fn.kind} aria-label={labels.editor.replace('%1', () => title)}
-        onClick={event => {
-            if (event.target === event.currentTarget) onClose();
-        }}>
-        <div className="tw-sprite-functions__dialog-body">
-            <header className="tw-sprite-functions__dialog-header">
-                <h2>{title}</h2>
-                <Badges labels={labels} fn={fn} />
-                <button type="button" className="tw-sprite-functions__close" aria-label={labels.close} title={labels.close}
-                    onClick={onClose}>
-                    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 4 8 8m0-8-8 8" /></svg>
-                </button>
-            </header>
-            {children}
+    return <PlusDialogFrame className="tw-sprite-functions__dialog" size="full" closeLabel={labels.close} onRequestClose={onClose}
+        title={labels.editor.replace('%1', () => functionLabel(fn))}>
+        <div className="tw-sprite-functions__dialog-badges">
+            <Badges labels={labels} fn={fn} />
         </div>
-    </dialog>;
+        {children}
+    </PlusDialogFrame>;
 }
 
 function edgePath(from: CallGraphNode, to: CallGraphNode, kind: CallGraphEdge['kind'], direction: CallGraphDirection, lane = 0) {
@@ -1915,8 +1863,6 @@ function AddDialog({labels, kind: initialKind, onKind, onCreate, onClose}: {
     onCreate(kind: FunctionKind, name: string): Promise<string | void> | string | void;
     onClose(): void;
 }) {
-    const dialog = React.useRef<HTMLDialogElement>(null);
-    const input = React.useRef<HTMLInputElement>(null);
     const [name, setName] = React.useState('');
     const [kind, setKind] = React.useState(initialKind);
     const [busy, setBusy] = React.useState(false);
@@ -1927,19 +1873,8 @@ function AddDialog({labels, kind: initialKind, onKind, onCreate, onClose}: {
     close.current = onClose;
     React.useLayoutEffect(() => {
         mounted.current = true;
-        const element = dialog.current;
-        if (typeof element.showModal === 'function') element.showModal();
-        else element.setAttribute('open', '');
-        input.current?.focus();
-        const cancel = (event: Event) => {
-            event.preventDefault();
-            close.current();
-        };
-        element.addEventListener('cancel', cancel);
         return () => {
             mounted.current = false;
-            element.removeEventListener('cancel', cancel);
-            if (element.open && typeof element.close === 'function') element.close();
         };
     }, []);
     const trimmed = name.trim();
@@ -1960,22 +1895,13 @@ function AddDialog({labels, kind: initialKind, onKind, onCreate, onClose}: {
         }
     }
 
-    return <dialog ref={dialog} className="tw-sprite-functions__uses tw-sprite-functions__add-dialog"
-        aria-labelledby={`${idPrefix}-title`} onClick={event => {
-            if (event.target === event.currentTarget && !busy) onClose();
-        }}>
+    return <PlusDialogFrame className="tw-sprite-functions__add-dialog" size="small" closeLabel={labels.close}
+        onRequestClose={onClose} title={labels.add}>
         <form onSubmit={submit}>
-            <header className="tw-sprite-functions__uses-header">
-                <h2 id={`${idPrefix}-title`}>{labels.add}</h2>
-                <button type="button" className="tw-sprite-functions__close" aria-label={labels.close} title={labels.close}
-                    onClick={onClose}>
-                    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 4 8 8m0-8-8 8" /></svg>
-                </button>
-            </header>
             <div className="tw-sprite-functions__add-body">
                 <label className="tw-sprite-functions__add-name">
                     <span>{labels.addName}</span>
-                    <input ref={input} type="text" value={name} disabled={busy} autoComplete="off" spellCheck={false}
+                    <input type="text" data-initial-focus="" value={name} disabled={busy} autoComplete="off" spellCheck={false}
                         aria-invalid={error === 'duplicate' || error === 'invalid' || undefined}
                         onChange={event => {
                             setName(event.currentTarget.value);
@@ -1995,13 +1921,13 @@ function AddDialog({labels, kind: initialKind, onKind, onCreate, onClose}: {
                 </fieldset>
                 {error && <p className="tw-sprite-functions__create-error" role="alert">{labels.createErrors[error]}</p>}
             </div>
-            <footer className="tw-sprite-functions__add-actions">
-                <button type="button" onClick={onClose}>{labels.cancel}</button>
-                <button type="submit" className="tw-sprite-functions__add-submit" disabled={!trimmed || busy}
-                    aria-busy={busy || undefined}>{labels.addSubmit}</button>
-            </footer>
+            <PlusDialogActions>
+                <button type="button" data-dialog-action="cancel" onClick={onClose}>{labels.cancel}</button>
+                <button type="submit" data-dialog-action="confirm" className="tw-sprite-functions__add-submit"
+                    disabled={!trimmed || busy} aria-busy={busy || undefined}>{labels.addSubmit}</button>
+            </PlusDialogActions>
         </form>
-    </dialog>;
+    </PlusDialogFrame>;
 }
 
 export function SpriteFunctionPane({locale, editable, data, defaultSettings: initial, onSettingsChange, mountEditor,

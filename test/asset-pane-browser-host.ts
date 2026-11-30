@@ -5,6 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {chromium, type Page} from '@playwright/test';
+import {dialogFrameRoute} from './dialog-frame-browser-routes.ts';
 
 const require = createRequire(import.meta.url);
 const origin = 'http://sprite-asset-pane.test';
@@ -32,6 +33,8 @@ export async function openAssetPane(t: TestContext, html: string): Promise<Page>
     await page.route(origin + '/**', async route => {
         const {pathname} = new URL(route.request().url());
         if (pathname === '/') return route.fulfill({contentType: 'text/html', body: html});
+        const frame = await dialogFrameRoute(pathname);
+        if (frame) return route.fulfill(frame);
         if (pathname === '/react.js') {
             return route.fulfill({contentType: 'application/javascript', body: 'export const {useRef, useState} = window.React; export default window.React;'});
         }

@@ -33,6 +33,8 @@ TurboWarp Plus Editor のスプライトと背景の編集タブの中に置く�
 
 メッセージの読み取りと変数の編集は `@kubohiroya/turbowarp-plus-editor-project-model` を使うので、これらのペインと Plus Editor の作品内検索は作品を同じように判定する。
 
+ペインのダイアログ（変数の作成・名前の変更・削除、リストの編集、メッセージ名の変更、関数を使っている箇所、関数のコード、関数の追加）は、`@kubohiroya/turbowarp-plus-editor-windows` の共通のダイアログ枠で開く。ホストは、このパッケージの `styles.css` も読み込む。閉じるのは見出し帯の×と Esc で、背景のクリックでは閉じない。
+
 Plus Editor は GUI の React 16 にこれらを描画するので、React 16.14 以降に対応する。
 
 ## 検証
