@@ -69,7 +69,7 @@
     "test:browser": "npm run build && node --test test/*.browser.ts"
   },
   "dependencies": {
-    "@kubohiroya/turbowarp-plus-editor-project-model": "0.2.1",
+    "@kubohiroya/turbowarp-plus-editor-project-model": "0.3.0",
     "@kubohiroya/turbowarp-plus-editor-windows": "0.3.0"
   },
   "peerDependencies": {
