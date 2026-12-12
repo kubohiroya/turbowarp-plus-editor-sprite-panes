@@ -81,7 +81,7 @@
 
 /* The rail holds the buttons; it does not divide its height among them. A button is the size
    of what it shows, so the rail looks the same in a short split pane and in a tall one, and
-   adding a section does not reshape the others. The label is carried by the tooltip. */
+   adding a section does not reshape the others. Labels appear in the adjacent menu. */
 .tw-plus-sprite-toolbar-sections button {
     position: relative;
     display: inline-flex;
@@ -134,29 +134,59 @@
 }
 
 .tw-plus-sprite-toolbar-sections button:focus-visible,
+.tw-plus-sprite-toolbar-label-menu button:focus-visible,
 .tw-plus-sprite-search input:focus-visible {
     outline: 2px solid var(--looks-secondary, #855cd6);
     outline-offset: 1px;
 }
 
 .tw-plus-sprite-toolbar svg { width: 16px; height: 16px; flex: none; }
+.tw-plus-sprite-toolbar-sections svg { width: 24px; height: 24px; }
 
-.tw-plus-sprite-toolbar-tooltip {
+.tw-plus-sprite-toolbar-label-menu {
     grid-area: tools / tools / body / body;
     position: absolute;
     z-index: 6;
-    left: 4px;
-    max-width: calc(100% - 8px);
+    inset-inline-start: 0;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: max-content;
+    max-width: 100%;
     box-sizing: border-box;
-    transform: translateY(-50%);
-    padding: 4px 8px;
-    border-radius: 4px;
-    background: light-dark(#2c3650, #eee);
-    color: light-dark(#fff, #222);
+    padding: 6px 8px;
+    border-radius: 0 5px 5px 0;
+    background: var(--tw-plus-toolbar-background);
+    box-shadow: inset 0 0 0 1px var(--ui-black-transparent, #d5dbe3), 3px 4px 10px #0002;
+    color: var(--text-primary, light-dark(#2c3650, #eee));
     font-size: 12px;
-    overflow-wrap: anywhere;
-    pointer-events: none;
+    overflow-y: auto;
+    scrollbar-width: thin;
 }
+
+.tw-plus-sprite-toolbar-label-menu button {
+    flex: none;
+    box-sizing: border-box;
+    height: var(--tw-plus-toolbar-height);
+    min-height: 0;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.tw-plus-sprite-toolbar-label-menu button[data-group-start] { margin-block-start: 9px; }
+.tw-plus-sprite-toolbar-label-menu button[aria-checked="true"] { color: var(--looks-secondary, #855cd6); }
+.tw-plus-sprite-toolbar-label-menu button:hover,
+.tw-plus-sprite-toolbar-label-menu button[data-highlighted] { background: light-dark(#ededed, #3a3a3a); }
 
 .tw-plus-sprite-toolbar-tools {
     grid-area: tools;

@@ -49,7 +49,7 @@ test('the sprite toolbar selects one section and searches in the active section'
     await page.goto(origin + toolbar);
     const toolbarRoot = page.locator('.tw-plus-sprite-toolbar');
     const strip = page.getByRole('tablist');
-    const tooltip = page.locator('.tw-plus-sprite-toolbar-tooltip');
+    const menu = page.getByRole('menu', {name: '編集内容を選択'});
     const selected = page.getByRole('tab', {selected: true});
     const unselected = page.getByRole('tab', {selected: false});
     const tabs = strip.getByRole('tab');
@@ -62,6 +62,8 @@ test('the sprite toolbar selects one section and searches in the active section'
     const tabBounds = await Promise.all((await tabs.all()).map(async tab => {
         await expect(tab).toHaveText('');
         await expect(tab).toHaveCSS('padding', '0px');
+        await expect(tab.locator('svg')).toHaveCSS('width', '24px');
+        await expect(tab.locator('svg')).toHaveCSS('height', '24px');
         return tab.boundingBox();
     }));
     const panel = await page.getByRole('tabpanel').boundingBox();
@@ -77,10 +79,10 @@ test('the sprite toolbar selects one section and searches in the active section'
             tab.x === tabBounds[0].x && (!previous || Math.abs(tab.y - previous.y - previous.height - step) < 0.1);
     }));
     await selected.hover();
-    await expect(tooltip).toHaveText('自由配置');
-    assert.ok((await tooltip.boundingBox()).x >= panel.x);
+    await expect(menu.getByRole('menuitemradio')).toHaveCount(7);
+    assert.ok((await menu.boundingBox()).x >= panel.x);
     await page.mouse.move(800, 400);
-    await expect(tooltip).toHaveCount(0);
+    await expect(page.getByRole('menu')).toHaveCount(0);
     // The selection is a bar against the panel edge and a tinted icon, not a filled slab.
     await expect(selected).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(selected).toHaveCSS('color', 'rgb(133, 92, 214)');
@@ -93,11 +95,11 @@ test('the sprite toolbar selects one section and searches in the active section'
     await selected.press('ArrowDown');
     await expect(selected).toHaveAccessibleName('呼び出し関係');
     await selected.press('ArrowDown');
-    await expect(selected).toHaveAccessibleName('コスチューム');
+    await expect(selected).toHaveAccessibleName('コスチューム画像');
     await expect(selected).toBeFocused();
-    await expect(tooltip).toHaveText('コスチューム');
+    await expect(menu.getByRole('menuitemradio', {checked: true})).toHaveText('コスチューム画像');
     await selected.press('Escape');
-    await expect(tooltip).toHaveCount(0);
+    await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(selected).toHaveCount(1);
     await expect(unselected.first()).toHaveAccessibleName('自由配置');
     await expect(unselected.first()).toHaveCSS('color', 'rgb(89, 89, 89)');
@@ -117,7 +119,7 @@ test('the sprite toolbar selects one section and searches in the active section'
     await page.getByRole('button', {name: 'Switch target'}).click();
     await selected.hover();
     await expect(selected).toHaveAccessibleName('Backdrops');
-    await expect(tooltip).toHaveText('Backdrops');
+    await expect(page.getByRole('menuitemradio', {checked: true})).toHaveText('Backdrops');
     await page.evaluate(() => {
         document.documentElement.style.setProperty('--color-scheme', 'dark');
         document.documentElement.style.setProperty('--dv-activegroup-visiblepanel-tab-background-color', '#111');
@@ -138,7 +140,7 @@ test('the sprite toolbar selects one section and searches in the active section'
     await expect(selected).toHaveAccessibleName('Messages');
     await expect(selected).toBeFocused();
     await expect(selected).toHaveCSS('height', '28px');
-    await expect(tooltip).toHaveText('Messages');
+    await expect(page.getByRole('menuitemradio', {checked: true})).toHaveText('Messages');
     assert.ok(await strip.evaluate(element => element.scrollTop > 0));
 });
 
@@ -306,3 +308,74 @@ test('rail controls change graph direction and independently filter function and
     await expect(toggle).toHaveCount(0, 'the host offers direction only in the calls section');
 });
 
+
+test('the label menu waits 500ms on one icon, survives pointer transfer and selects from a label', async t => {
+    const page = await openExample(t);
+    await page.goto(origin + toolbar);
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 1000));
+    const menu = page.getByRole('menu');
+    const costume = page.getByRole('tab', {name: 'コスチューム画像'});
+    const sound = page.getByRole('tab', {name: '音', exact: true});
+    const hover = async locator => {
+        const box = await locator.boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    await hover(costume);
+    await page.clock.runFor(300);
+    await hover(sound);
+    await page.clock.runFor(499);
+    assert.equal(await menu.count(), 0, 'moving to another icon restarts the delay');
+    await page.clock.runFor(1);
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('menuitemradio')).toHaveCount(7);
+    const label = menu.getByRole('menuitemradio', {name: 'コスチューム画像'});
+    await hover(label);
+    await page.clock.runFor(500);
+    assert.equal(await menu.count(), 1, 'moving across the rail edge keeps the menu open');
+    await label.click();
+    await expect(costume).toHaveAttribute('aria-selected', 'true');
+    await expect(costume).toBeFocused();
+    assert.equal(await menu.count(), 0);
+    await page.mouse.move(800, 500);
+    await hover(sound);
+    await page.clock.runFor(300);
+    await page.mouse.move(800, 500);
+    await page.clock.runFor(600);
+    assert.equal(await menu.count(), 0, 'a short pass cannot open a stale menu');
+    await hover(sound);
+    await page.clock.runFor(500);
+    await page.mouse.move(800, 500);
+    await page.clock.runFor(150);
+    assert.equal(await menu.count(), 0, 'leaving both surfaces dismisses the menu');
+});
+
+test('the label menu supports keyboard selection and stays aligned when a short pane scrolls', async t => {
+    const page = await openExample(t);
+    await page.goto(origin + toolbar);
+    const strip = page.getByRole('tablist');
+    const menu = page.getByRole('menu');
+    await page.getByRole('tab', {name: '自由配置'}).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(menu.getByRole('menuitemradio', {name: '自由配置'})).toBeFocused();
+    await page.keyboard.press('End');
+    await expect(menu.getByRole('menuitemradio', {name: 'メッセージ'})).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('tab', {name: 'メッセージ'})).toHaveAttribute('aria-selected', 'true');
+    await expect(menu).toHaveCount(0);
+    await page.locator('.tw-plus-sprite-tab-slot--split').evaluate(element => {element.style.height = '120px';});
+    await page.getByRole('tab', {name: 'メッセージ'}).press('Home');
+    await page.keyboard.press('End');
+    await expect(menu).toBeVisible();
+    await expect.poll(async () => Math.abs(await strip.evaluate(e => e.scrollTop) - await menu.evaluate(e => e.scrollTop))).toBeLessThan(1);
+    const tab = await page.getByRole('tab', {name: 'メッセージ'}).boundingBox();
+    const label = await menu.getByRole('menuitemradio', {name: 'メッセージ'}).boundingBox();
+    assert.ok(Math.abs(tab.y - label.y) < 1, 'each label remains alongside its icon');
+    await menu.evaluate(element => {element.scrollTop = 0;});
+    await expect.poll(() => strip.evaluate(e => e.scrollTop)).toBe(0);
+    await page.keyboard.press('ArrowRight');
+    await expect(menu.getByRole('menuitemradio', {name: 'メッセージ'})).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(page.getByRole('tab', {name: 'メッセージ'})).toBeFocused();
+});
