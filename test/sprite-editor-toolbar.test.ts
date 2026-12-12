@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, {type TestContext} from 'node:test';
 import {JSDOM} from 'jsdom';
 import React, {act} from 'react';
-import {SpriteEditorToolbar, spriteEditorSections} from '../dist/sprite-editor-toolbar.js';
+import {SpriteEditorToolbar, spriteEditorSections, createSpriteEditorSectionIcon} from '../dist/sprite-editor-toolbar.js';
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 const dom = new JSDOM('<main></main>', {pretendToBeVisual: true});
@@ -30,13 +30,23 @@ test('the sections read scripts, then media, then data, with a line before each 
     const container = render(t, {propertiesInVariables: true});
     const buttons = [...container.querySelectorAll('[role="tab"]')];
     assert.deepEqual(buttons.map(button => button.getAttribute('aria-label')),
-        ['自由配置', 'ハット・関数一覧', '呼び出し関係', 'コスチューム', '音', '変数', 'メッセージ']);
+        ['自由配置', 'ハット・関数一覧', '呼び出し関係', 'コスチューム画像', '音', '変数', 'メッセージ']);
     assert.deepEqual(buttons.filter(button => button.hasAttribute('data-group-start')).map(button => button.getAttribute('aria-label')),
-        ['コスチューム', '変数']);
+        ['コスチューム画像', '変数']);
 });
 
 test('saved layouts keep their section numbers, with the call graph added at the end', () => {
     assert.deepEqual(spriteEditorSections, ['code', 'costumes', 'sounds', 'variables', 'messages', 'functions', 'calls']);
+});
+
+test('stage and sprite image sections use distinct icons, shared with the native menu API', t => {
+    const stage = render(t, {isStage: true});
+    const sprite = render(t, {isStage: false});
+    const stageIcon = stage.querySelector('[aria-label="背景画像"] svg');
+    const spriteIcon = sprite.querySelector('[aria-label="コスチューム画像"] svg');
+    assert.notEqual(stageIcon.innerHTML, spriteIcon.innerHTML);
+    assert.equal(createSpriteEditorSectionIcon(document, 'costumes', true).innerHTML, stageIcon.innerHTML);
+    assert.equal(createSpriteEditorSectionIcon(document, 'costumes').innerHTML, spriteIcon.innerHTML);
 });
 
 test('a host without the own panes shows only the groups it has', t => {

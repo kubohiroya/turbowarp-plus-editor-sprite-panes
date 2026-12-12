@@ -42,9 +42,8 @@ interface SpriteEditorToolbarProps {
     sectionControls?: React.ReactNode;
 }
 
-const glyphs: Record<SpriteEditorSection | 'search', string> = {
+const glyphs: Record<Exclude<SpriteEditorSection, 'costumes'> | 'search', string> = {
     code: 'm5.5 4-4 4 4 4m5-8 4 4-4 4',
-    costumes: 'm6 9 5.5-6.5a1.4 1.4 0 0 1 2 2L7.5 11m-2-2a2.5 2.5 0 0 0-3 2.5L2 14c2.7 0 5-1 5-3a2 2 0 0 0-1.5-2Z',
     sounds: 'M2 6h3l4-3v10l-4-3H2Zm9.5 0a3 3 0 0 1 0 4m2-6a5.5 5.5 0 0 1 0 8',
     variables: 'M5 2H3v12h2m6-12h2v12h-2M6 6l4 4m0-4-4 4',
     messages: 'M4 3.5h8A1.5 1.5 0 0 1 13.5 5v4a1.5 1.5 0 0 1-1.5 1.5H7.5L5 13v-2.5H4A1.5 1.5 0 0 1 2.5 9V5A1.5 1.5 0 0 1 4 3.5Z',
@@ -56,22 +55,43 @@ const glyphs: Record<SpriteEditorSection | 'search', string> = {
 const iconAttributes = {'aria-hidden': true, focusable: false, viewBox: '0 0 16 16', fill: 'none',
     stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round'} as const;
 
-function Icon({kind, className}: {kind: keyof typeof glyphs; className?: string}) {
-    return <svg {...iconAttributes} className={className} style={{strokeWidth: iconAttributes.strokeWidth}}>
-        <path d={glyphs[kind]} /></svg>;
+// Lucide image and cat icons (ISC), represented as paths for both React and native menus.
+// See THIRD_PARTY_NOTICES for the original sources and license.
+const imagePaths = [
+    'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z',
+    'M11 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+    'm21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21'
+];
+const catPaths = [
+    'M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7s4.72.23 6.5 2.23A9 9 0 0 1 12 5',
+    'M8 14v.5', 'M16 14v.5', 'M11.25 16.25h1.5L12 17z'
+];
+
+function sectionIcon(kind: SpriteEditorSection | 'search', isStage = false) {
+    return kind === 'costumes' ? {paths: isStage ? imagePaths : catPaths, viewBox: '0 0 24 24', strokeWidth: 2.1} :
+        {paths: [glyphs[kind]], viewBox: iconAttributes.viewBox, strokeWidth: iconAttributes.strokeWidth};
+}
+
+function Icon({kind, className, isStage = false}: {kind: SpriteEditorSection | 'search'; className?: string; isStage?: boolean}) {
+    const {paths, viewBox, strokeWidth} = sectionIcon(kind, isStage);
+    return <svg {...iconAttributes} viewBox={viewBox} className={className} style={{strokeWidth}}>
+        {paths.map((d, index) => <path key={index} d={d} />)}</svg>;
 }
 
 export {Icon as SpriteEditorSectionIcon};
 
 /** Native menus and the React section rail share the same glyph and drawing attributes. */
-export function createSpriteEditorSectionIcon(document: Document, kind: SpriteEditorSection) {
+export function createSpriteEditorSectionIcon(document: Document, kind: SpriteEditorSection, isStage = false) {
+    const {paths, viewBox, strokeWidth} = sectionIcon(kind, isStage);
     const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    for (const [name, value] of Object.entries(iconAttributes)) icon.setAttribute(
+    for (const [name, value] of Object.entries({...iconAttributes, viewBox, strokeWidth})) icon.setAttribute(
         name === 'viewBox' ? name : name.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase()), String(value));
-    icon.style.strokeWidth = String(iconAttributes.strokeWidth);
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', glyphs[kind]);
-    icon.append(path);
+    icon.style.strokeWidth = String(strokeWidth);
+    for (const d of paths) {
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', d);
+        icon.append(path);
+    }
     return icon;
 }
 
@@ -134,9 +154,15 @@ export function SpriteEditorToolbar({viewId, locale, section, onSectionChange, i
     availableSections: available = spriteEditorSections, propertiesInVariables = false, actions,
     sectionControls}: SpriteEditorToolbarProps) {
     const availableSections = spriteEditorSectionOrder.filter(id => available.includes(id));
-    const [tooltip, setTooltip] = React.useState<{button: HTMLButtonElement; id: SpriteEditorSection; y: number}>();
+    const [menuOpen, setMenuOpen] = React.useState(false);
+    const [hovered, setHovered] = React.useState<SpriteEditorSection>();
+    const sectionList = React.useRef<HTMLDivElement>(null);
+    const labelMenu = React.useRef<HTMLDivElement>(null);
+    const openTimer = React.useRef<ReturnType<typeof setTimeout>>();
+    const closeTimer = React.useRef<ReturnType<typeof setTimeout>>();
+    const touch = React.useRef(false);
     const japanese = /^ja(?:-|$)/i.test(locale);
-    const labels = japanese ? {code: '自由配置', costumes: isStage ? '背景' : 'コスチューム', sounds: '音',
+    const labels = japanese ? {code: '自由配置', costumes: isStage ? '背景画像' : 'コスチューム画像', sounds: '音',
         variables: isStage ? 'グローバル変数' : propertiesInVariables ? '変数' : 'スプライト変数', messages: 'メッセージ',
         functions: 'ハット・関数一覧', calls: '呼び出し関係'} :
         {code: 'Free layout', costumes: isStage ? 'Backdrops' : 'Costumes', sounds: 'Sounds',
@@ -146,58 +172,157 @@ export function SpriteEditorToolbar({viewId, locale, section, onSectionChange, i
         (japanese ? 'スプライトのプロパティと変数' : 'Sprite Properties and Variables') :
             labels.variables;
     const heading = section === 'code' ? undefined : section === 'variables' ? variableHeading : labels[section];
-    const variableTooltip = japanese && !isStage ? variableHeading : labels.variables;
+    const menuLabels = {...labels, variables: japanese && !isStage ? variableHeading : labels.variables};
+    const menuId = viewId + '-section-labels';
 
-    function showTooltip(button: HTMLButtonElement, id: SpriteEditorSection) {
-        const tab = button.getBoundingClientRect();
-        const rail = button.parentElement.getBoundingClientRect();
-        const y = (tab.top + tab.bottom) / 2;
-        setTooltip(y >= rail.top && y <= rail.bottom ? {button, id, y: y - rail.top} : undefined);
+    function cancelOpen() {
+        clearTimeout(openTimer.current);
     }
 
-    function hideTooltip(button: HTMLButtonElement) {
-        setTooltip(current => current?.button === button ? undefined : current);
+    function keepOpen() {
+        clearTimeout(closeTimer.current);
     }
+
+    function closeMenu() {
+        cancelOpen();
+        keepOpen();
+        setMenuOpen(false);
+        setHovered(undefined);
+    }
+
+    function showMenu() {
+        cancelOpen();
+        keepOpen();
+        setMenuOpen(true);
+    }
+
+    function leaveMenu() {
+        cancelOpen();
+        keepOpen();
+        closeTimer.current = setTimeout(closeMenu, 150);
+    }
+
+    function focusSection(id: SpriteEditorSection) {
+        sectionList.current?.querySelector<HTMLButtonElement>('[data-section="' + id + '"]')?.focus();
+    }
+
+    function chooseSection(id: SpriteEditorSection, returnFocus = false) {
+        if (returnFocus) focusSection(id);
+        onSectionChange(id);
+        closeMenu();
+    }
+
+    function handleBlur(event: React.FocusEvent) {
+        const next = event.relatedTarget as Node | null;
+        if (!sectionList.current?.contains(next) && !labelMenu.current?.contains(next)) closeMenu();
+    }
+
+    function syncScroll(from: HTMLElement, to: HTMLElement | null) {
+        if (to && Math.abs(to.scrollTop - from.scrollTop) > 0.5) to.scrollTop = from.scrollTop;
+    }
+
+    const availableKey = availableSections.join(',');
+    React.useEffect(() => {
+        closeMenu();
+        return () => { cancelOpen(); keepOpen(); };
+    }, [viewId, isStage, locale, availableKey, activeGroup]);
+
+    React.useLayoutEffect(() => {
+        if (!menuOpen) return;
+        const list = sectionList.current;
+        const menu = labelMenu.current;
+        const measure = () => {
+            menu.style.maxHeight = list.clientHeight + 'px';
+            syncScroll(list, menu);
+        };
+        measure();
+        const Observer = list.ownerDocument.defaultView?.ResizeObserver;
+        if (!Observer) return;
+        const observer = new Observer(measure);
+        observer.observe(list);
+        return () => observer.disconnect();
+    }, [menuOpen, availableKey]);
+
+    const groupStart = (index: number) => index > 0 &&
+        sectionGroups[availableSections[index - 1]] !== sectionGroups[availableSections[index]] || undefined;
+    const nextSection = (key: string, index: number) => {
+        const next = {ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: availableSections.length - 1}[key];
+        return next === undefined ? undefined : availableSections[(next + availableSections.length) % availableSections.length];
+    };
 
     return <div className="tw-plus-sprite-toolbar" data-active-group={activeGroup}>
         <div className="tw-plus-sprite-toolbar-rail">
-        <div className="tw-plus-sprite-toolbar-sections" role="tablist" aria-orientation="vertical"
+        <div ref={sectionList} className="tw-plus-sprite-toolbar-sections" role="tablist" aria-orientation="vertical"
             aria-label={japanese ? 'スプライトの編集内容' : 'Sprite editor sections'}
-            onScroll={() => { if (tooltip) showTooltip(tooltip.button, tooltip.id); }}>
+            onMouseEnter={keepOpen} onMouseLeave={leaveMenu} onBlur={handleBlur}
+            onScroll={event => { cancelOpen(); syncScroll(event.currentTarget, labelMenu.current); }}>
             {availableSections.map((id, index) => <button key={id} type="button" role="tab"
                 id={viewId + '-section-' + id} aria-label={labels[id]} aria-selected={section === id}
                 data-section-group={sectionGroups[id]}
-                data-group-start={index > 0 && sectionGroups[availableSections[index - 1]] !== sectionGroups[id] || undefined}
+                data-section={id} data-group-start={groupStart(index)}
                 tabIndex={section === id ? 0 : -1}
-                onMouseEnter={event => showTooltip(event.currentTarget, id)}
-                onMouseLeave={event => {
-                    if (!event.currentTarget.matches(':focus-visible')) hideTooltip(event.currentTarget);
+                aria-expanded={menuOpen} aria-haspopup="menu"
+                onPointerDown={event => { touch.current = event.pointerType === 'touch'; }}
+                onMouseEnter={() => {
+                    cancelOpen();
+                    keepOpen();
+                    setHovered(id);
+                    if (!menuOpen) openTimer.current = setTimeout(showMenu, 500);
                 }}
+                onMouseLeave={() => { cancelOpen(); setHovered(undefined); }}
                 onFocus={event => {
-                    if (event.currentTarget.matches(':focus-visible')) showTooltip(event.currentTarget, id);
+                    if (event.currentTarget.matches(':focus-visible') && !touch.current) showMenu();
                 }}
-                onBlur={event => hideTooltip(event.currentTarget)}
-                aria-controls={viewId + '-content'} onClick={() => onSectionChange(id)} onKeyDown={event => {
-                    if (event.key === 'Escape' && tooltip) {
+                aria-controls={viewId + '-content'} onClick={() => {
+                    if (touch.current && !menuOpen) showMenu();
+                    else chooseSection(id);
+                    touch.current = false;
+                }} onKeyDown={event => {
+                    if (event.key === 'Escape') {
                         event.stopPropagation();
-                        setTooltip(undefined);
+                        closeMenu();
                         return;
                     }
-                    const next = {ArrowUp: index - 1, ArrowDown: index + 1,
-                        Home: 0, End: availableSections.length - 1}[event.key];
+                    if (event.key === 'ArrowRight') {
+                        event.preventDefault();
+                        showMenu();
+                        // Focus after the menu has mounted, without changing the section.
+                        event.currentTarget.ownerDocument.defaultView.requestAnimationFrame(() => labelMenu.current?.querySelector<HTMLButtonElement>(
+                            '[data-section="' + id + '"]')?.focus());
+                        return;
+                    }
+                    const next = nextSection(event.key, index);
                     if (next === undefined) return;
                     event.preventDefault();
-                    const position = (next + availableSections.length) % availableSections.length;
-                    onSectionChange(availableSections[position]);
-                    event.currentTarget.parentElement.querySelectorAll<HTMLButtonElement>('button')[position]?.focus();
+                    onSectionChange(next);
+                    focusSection(next);
                 }}>
-                <Icon kind={id} />
+                <Icon kind={id} isStage={isStage} />
             </button>)}
         </div>
         {sectionControls && <div className="tw-plus-sprite-toolbar-section-controls">{sectionControls}</div>}
         </div>
-        {tooltip && <span className="tw-plus-sprite-toolbar-tooltip" aria-hidden="true"
-            style={{top: tooltip.y}}>{tooltip.id === 'variables' ? variableTooltip : labels[tooltip.id]}</span>}
+        {menuOpen && <div ref={labelMenu} id={menuId} className="tw-plus-sprite-toolbar-label-menu" role="menu"
+            aria-label={japanese ? '編集内容を選択' : 'Choose editor section'}
+            onMouseEnter={keepOpen} onMouseLeave={leaveMenu} onBlur={handleBlur}
+            onScroll={event => syncScroll(event.currentTarget, sectionList.current)}>
+            {availableSections.map((id, index) => <button key={id} type="button" role="menuitemradio"
+                aria-checked={section === id} data-section={id} data-group-start={groupStart(index)}
+                data-highlighted={hovered === id || undefined} tabIndex={section === id ? 0 : -1}
+                onClick={() => chooseSection(id, true)} onKeyDown={event => {
+                    if (event.key === 'Escape' || event.key === 'ArrowLeft') {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        focusSection(id);
+                        closeMenu();
+                        return;
+                    }
+                    const next = nextSection(event.key, index);
+                    if (next === undefined) return;
+                    event.preventDefault();
+                    labelMenu.current?.querySelector<HTMLButtonElement>('[data-section="' + next + '"]')?.focus();
+                }}>{menuLabels[id]}</button>)}
+        </div>}
         {(heading || search || actions) && <div className="tw-plus-sprite-toolbar-tools">
             {heading && <h2 className="tw-plus-sprite-toolbar-heading">{heading}</h2>}
             {actions}
