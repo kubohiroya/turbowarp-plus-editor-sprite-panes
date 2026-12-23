@@ -287,3 +287,31 @@ test('disabled inspector acknowledges explicit lesson actions in both languages 
         window.close();
     }
 });
+
+test('the target list offers the costume or backdrop on show, read again on each use', () => {
+    const {window} = new JSDOM('<body/>', {pretendToBeVisual: true});
+    const doc = window.document;
+    let encoded = 0, current = 'red';
+    const assets = Object.fromEntries(['red', 'green'].map(name => [name, {encodeDataURI: () => {encoded++; return 'data:' + name;}}]));
+    const target = (id, extra) => ({id, getName: () => id, blocks: {getScripts: () => []}, ...extra});
+    const targets = [target('stage', {isStage: true, getCurrentCostume: () => ({asset: {encodeDataURI: () => 'data:backdrop'}})}),
+        target('pura', {getCurrentCostume: () => ({asset: assets[current]})}),
+        target('broken', {getCurrentCostume() {throw new Error('not loaded');}}), target('plain', {})];
+    const runtime = Object.assign(new EventEmitter(), {targets});
+    const vm = Object.assign(new EventEmitter(), {runtime, editingTarget: targets[1]});
+    let items;
+    const dispose = connectOperationHistory(vm, doc, {
+        createHistory: () => ({}), workspace: () => null, TraceSession: class {},
+        mountPlayback: host => ({configure(next) {items = next;}, update() {}, dispose() {host.remove();}})
+    });
+    openHistory(doc);
+    const icons = () => items.map(item => item.icon());
+    assert.deepEqual(items.map(item => item.label), ['stage', 'pura', 'broken', 'plain']);
+    assert.deepEqual(icons(), ['data:backdrop', 'data:red', undefined, undefined]);
+    current = 'green';
+    assert.equal(icons()[1], 'data:green');
+    icons();
+    assert.equal(encoded, 2);
+    dispose();
+    window.close();
+});
