@@ -1,3 +1,4 @@
+import {HistoryButton} from './history-button.tsx';
 import React from 'react';
 import {PenIcon} from './pen-icon.tsx';
 import {observeTileNameTitles} from './native-tile-title.ts';
@@ -838,6 +839,7 @@ function VariablePane({variables, editable, onWrite, onEdit, locale, properties,
     return <section className="tw-sprite-variables" aria-label={global ? labels.globalVariables : labels.spriteVariables}>
         <div className="tw-sprite-variables__scroll">
             {notice}
+            <HistoryButton locale={locale} targetId={global ? undefined : targetId} />
             {properties && targetId && onWriteProperties &&
                 <SpritePropertiesPanel targetId={targetId} values={properties} locale={locale}
                     disabled={!editable} nameReadOnly={clone} onChange={onWriteProperties} />}

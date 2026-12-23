@@ -15,6 +15,8 @@ const files = new Map([
     [toolbar, fileURLToPath(new URL('../example/sprite-editor-toolbar.html', import.meta.url))],
     ['/dist/sprite-editor-toolbar.js', fileURLToPath(new URL('../dist/sprite-editor-toolbar.js', import.meta.url))],
     ['/dist/sprite-function-pane.js', fileURLToPath(new URL('../dist/sprite-function-pane.js', import.meta.url))],
+    ['/dist/operation-history.js', fileURLToPath(new URL('../dist/operation-history.js', import.meta.url))],
+    ['/dist/history-button.js', fileURLToPath(new URL('../dist/history-button.js', import.meta.url))],
     ['/src/sprite-editor-toolbar.css', fileURLToPath(new URL('../src/sprite-editor-toolbar.css', import.meta.url))],
     ['/src/sprite-asset-pane.css', fileURLToPath(new URL('../src/sprite-asset-pane.css', import.meta.url))]
 ]);
@@ -24,7 +26,7 @@ for (const name of ['react', 'react-dom']) {
 }
 
 async function openExample(t) {
-    const browser = await chromium.launch();
+    const browser = await chromium.launch({executablePath: process.env.SPRITE_PROPERTIES_CHROME});
     t.after(() => browser.close());
     const page = await browser.newPage({viewport: {width: 900, height: 600}});
     await page.route(origin + '/**', async route => {
