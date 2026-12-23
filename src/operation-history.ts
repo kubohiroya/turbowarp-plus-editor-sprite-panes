@@ -87,12 +87,12 @@ function namesOf(target?: Target) {
 
 export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
     const runtime = vm.runtime;
-    const win = doc?.defaultView;
+    const win = doc?.defaultView!;
     if (!win || !runtime?.on || !vm.on) return () => {};
     let provider: WeakRef<Observer> | undefined;
     let view: ReturnType<Ports['mountPlayback']> | undefined;
     let host: HTMLElement | undefined;
-    let panel: ReturnType<Ports['panel']> | undefined;
+    let panel: ReturnType<NonNullable<Ports['panel']>> | undefined;
     let closed = false;
     let selected: Target | undefined;
     let history = ports.createHistory({limit: 0});
@@ -159,6 +159,7 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         detach = undefined;
     };
     function stop() {
+        view?.suspend?.();
         armed = undefined;
         disconnect();
         render();
@@ -170,7 +171,6 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
     }
     function suspend() {
         closed = true;
-        view?.suspend?.();
         stop();
         highlight();
     }
@@ -186,7 +186,7 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         clear();
         host = undefined;
     }
-    function select(id: string, name?: string) {
+    function select(id: string | undefined, name?: string) {
         clear();
         const targets = runtime.targets.filter(target => target.isOriginal !== false);
         selected = targets.find(target => target.id === id) || targets[0];
@@ -238,12 +238,12 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
                 hosted: Boolean(panel), close: () => panel ? panel.close() : close(), select, highlight});
             if (!panel) doc.body.append(host);
             select(targetId, name);
-        } else if ((id && id !== selected?.id) || (name && name !== host.shadowRoot?.querySelector<HTMLInputElement>('#name')?.value)) {
+        } else if ((id && id !== selected?.id) || (name && name !== host?.shadowRoot?.querySelector<HTMLInputElement>('#name')?.value)) {
             select(targetId, name);
         }
         panel?.show(mode);
         render();
-        host.shadowRoot?.querySelector<HTMLElement>('#target')?.focus();
+        host?.shadowRoot?.querySelector<HTMLElement>('#target')?.focus();
     };
     const projectStart = () => {
         if (!view) return;

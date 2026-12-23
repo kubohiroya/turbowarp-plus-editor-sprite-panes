@@ -87,12 +87,13 @@ test('a hosted close suspends playback and preserves only the current project hi
     });
     openHistory(doc, 'a', 'drawer');
     const original = state.history;
+    const before = suspended;
     openHistory(doc, 'a', 'window');
-    assert.equal(suspended, 0);
+    assert.equal(suspended, before);
     close();
     openHistory(doc, 'a', 'tab');
     assert.equal(mounts, 1);
-    assert.equal(suspended, 1);
+    assert.equal(suspended, before + 1);
     assert.equal(state.active, false);
     assert.equal(state.history, original);
     runtime.emit('PROJECT_LOADED');
