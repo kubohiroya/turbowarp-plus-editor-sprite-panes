@@ -1,5 +1,6 @@
 /** Optional observation of one named value on one target. No project serialization. */
 type Target = {
+    variables?: Record<string, {value: unknown}>;
     id: string; isStage?: boolean; isOriginal?: boolean; getName(): string;
     blocks: {getBlock(id: string): Block; getScripts(): string[]};
 };
@@ -21,7 +22,13 @@ type Observer = {
     observe(target: Target, scope: {targetId: string}, session: Session): () => void;
 };
 type API = {extensions: {register(extension: Observer): unknown}};
+type Bounds = {low: number; mid: number; high: number} | {end: number};
 type Runtime = {
+    renderer?: {
+        addOverlay(element: HTMLElement, mode: 'scale-centered'): unknown;
+        removeOverlay(element: HTMLElement): void;
+        getNativeSize?(): number[];
+    };
     targets: Target[];
     on(event: string, handler: (event?: Comparison) => void): void;
     off(event: string, handler: (event?: Comparison) => void): void;
@@ -44,6 +51,8 @@ interface Ports {
     createHistory(options: {limit: number}): HistoryBuffer;
     TraceSession: new (id: string) => Session;
     mountPlayback(host: HTMLElement, japanese: boolean, actions: {
+        renderer?: Runtime['renderer'];
+        bounds?(event: object): Bounds | undefined;
         names?(): string[];
         hosted?: boolean; select(id: string): void; start(name: string, limit: number): void; stop(): void;
         clear(): void; close(): void; highlight(id?: string): boolean;
@@ -102,6 +111,24 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
     let selected: Target | undefined;
     let history = ports.createHistory({limit: 0});
     let session: Session | undefined;
+    // Template exercises reserve these local IDs. Snapshot only numeric limits,
+    // synchronously with the access. Evicted events retain no extra references.
+    const ranges = new WeakMap<object, Bounds>();
+    function remember(event: unknown) {
+        const vars = selected?.variables;
+        if (!vars || !armed?.limit || !event || typeof event !== 'object' ||
+            !('op' in event) || !['read','swap'].includes(String(event.op))) return;
+        const index = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+        const low = vars.lab_lo?.value;
+        const high = vars.lab_hi?.value;
+        const mid = vars.lab_mid?.value;
+        const end = vars.lab_end?.value;
+        if (index(low) && index(mid) && index(high) && low <= mid && mid <= high) {
+            ranges.set(event, {low, mid, high});
+        } else if (index(end)) {
+            ranges.set(event, {end});
+        }
+    }
     let detach: (() => void) | undefined;
     let armed: {name: string; limit: number} | undefined;
     let started = 0, elapsed = 0, run = 0, pending = 0;
@@ -157,7 +184,7 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         return Boolean(marked);
     };
     const render = () => {
-        if (!view) return;
+        if (!view || closed) return;
         view.update({history, active: Boolean(armed), waiting: Boolean(armed && !session), available: !unavailable && Boolean(lookup()?.observe), elapsed});
     };
     const schedule = () => {
@@ -226,6 +253,7 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         session = current;
         current.subscribe({...scope, name: armed.name}, event => {
             elapsed = win.performance.now() - started;
+            remember(event);
             history.append(event, elapsed);
             schedule();
         });
@@ -256,6 +284,8 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
             panel = ports.panel?.({id: 'data-inspector', content: host, title: historyTitle(locale),
                 japanese: /^ja/.test(locale), onClose: suspend});
             view = ports.mountPlayback(host, /^ja/.test(locale), {start, stop, clear,
+                ...(runtime.renderer?.addOverlay && runtime.renderer.removeOverlay ? {renderer: runtime.renderer} : {}),
+                bounds: event => ranges.get(event),
                 names: () => availableNames(selected),
                 hosted: Boolean(panel), close: () => panel ? panel.close() : close(), select, highlight});
             if (!panel) doc.body.append(host);

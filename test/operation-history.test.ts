@@ -191,3 +191,39 @@ test('lesson activation is scoped, optional and never silently replaces a record
     assert.equal(runtime.listenerCount('TW_INSPECT_DATA'),0);
     window.close();
 });
+
+test('the stage reads bounds at access time and closes with its project', () => {
+    const {window} = new JSDOM('<body/>', {pretendToBeVisual: true});
+    const target = {id: 'a', getName: () => 'A', blocks: {getScripts: () => []},
+        variables: {lab_lo:{value:0},lab_mid:{value:3},lab_hi:{value:7}}};
+    const renderer = {addOverlay() {}, removeOverlay() {}};
+    const runtime = Object.assign(new EventEmitter(), {targets:[target],renderer});
+    const vm = Object.assign(new EventEmitter(), {runtime, editingTarget:target,
+        extensionManager: {isExtensionLoaded: () => true}});
+    let ui, send, disposed = false;
+    const dispose = connectOperationHistory(vm, window.document, {
+        createHistory: () => ({append(){}}), workspace: () => null,
+        TraceSession: class {
+            subscribe(scope, listener) {send = listener;}
+            stop() {}
+        },
+        mountPlayback(host, ja, actions) {
+            ui = actions;
+            return {configure(){}, update(){}, dispose(){disposed = true;host.remove();}};
+        }
+    });
+    const api = {extensions:{register(){}}};
+    vm.emit('CREATE_UNSANDBOXED_EXTENSION_API',api);
+    api.extensions.register({getInfo:()=>({id:'kubohiroyastructureddata'}),observe:()=>()=>{}});
+    openHistory(window.document,'a');
+    assert.equal(ui.renderer,renderer);
+    ui.start('numbers',100);
+    const event = {op:'read'};
+    send(event);
+    target.variables.lab_lo.value=4;
+    assert.deepEqual(ui.bounds(event),{low:0,mid:3,high:7});
+    assert.equal(ui.bounds({op:'read'}),undefined);
+    runtime.emit('PROJECT_LOADED');
+    assert.equal(disposed,true);
+    dispose();
+});
