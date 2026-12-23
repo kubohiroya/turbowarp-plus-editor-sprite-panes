@@ -1,3 +1,4 @@
+import {HistoryButton} from './history-button.tsx';
 import React from 'react';
 
 export const spriteEditorSections = ['code', 'costumes', 'sounds', 'variables', 'messages', 'functions', 'calls'] as const;
@@ -300,6 +301,7 @@ export function SpriteEditorToolbar({viewId, locale, section, onSectionChange, i
                 <Icon kind={id} isStage={isStage} />
             </button>)}
         </div>
+        {availableSections.includes('variables') && <HistoryButton locale={locale} />}
         {sectionControls && <div className="tw-plus-sprite-toolbar-section-controls">{sectionControls}</div>}
         </div>
         {menuOpen && <div ref={labelMenu} id={menuId} className="tw-plus-sprite-toolbar-label-menu" role="menu"
