@@ -76,6 +76,21 @@ export const openHistory = (doc: Document, id?: string, mode?: Mode, name?: stri
 export const openInspector = (doc: Document, mode: Mode) => openHistory(doc, undefined, mode);
 export const hasHistory = (doc: Document) => hosts.has(doc);
 
+/** A disabled host must still acknowledge a lesson's explicit observation action. */
+export function connectUnavailableObservation(runtime: Pick<Runtime, 'on' | 'off'> | undefined,
+    doc: Document, notify: Ports['notify'], search?: string) {
+    const unavailable = () => {
+        const locale = new URLSearchParams(search ?? doc.defaultView?.location.search).get('lang') ||
+            doc.documentElement.lang || doc.defaultView?.navigator.language || 'en';
+        const ja = /^ja/.test(locale);
+        notify?.(ja ? 'このEditorでは観察機能を利用できません。対応するEditorで作品を開いてください。' :
+            'Observation is unavailable in this editor. Open the project in an editor with the inspector enabled.', ja);
+    };
+    runtime?.on?.('TW_INSPECT_DATA', unavailable);
+    return () => runtime?.off?.('TW_INSPECT_DATA', unavailable);
+}
+
+
 // Only inspect literal block inputs. Never invoke a reporter to discover names.
 function namesOf(target?: Target) {
     if (!target) return [];
