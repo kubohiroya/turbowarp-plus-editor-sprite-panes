@@ -1,0 +1,249 @@
+/** Optional observation of one named value on one target. No project serialization. */
+type Target = {
+    id: string; isStage?: boolean; isOriginal?: boolean; getName(): string;
+    blocks: {getBlock(id: string): Block; getScripts(): string[]};
+};
+type Block = {id: string; opcode: string; next?: string; inputs: Record<string, {block?: string}>;
+    fields: Record<string, {value: unknown}>};
+type Comparison = {targetId: string; name: string; threadId: string; blockId?: string; cloneId?: string};
+type Session = {
+    emit(header: Comparison & {op: 'compare'}): void;
+    subscribe(filter: {targetId: string; name: string}, listener: (event: unknown) => void): () => void;
+    stop(): void;
+};
+type HistoryBuffer = {append(event: unknown, elapsed: number): void};
+type Observer = {
+    getInfo(): {id: string};
+    observe(target: Target, scope: {targetId: string}, session: Session): () => void;
+};
+type API = {extensions: {register(extension: Observer): unknown}};
+type Runtime = {
+    targets: Target[];
+    on(event: string, handler: (event?: Comparison) => void): void;
+    off(event: string, handler: (event?: Comparison) => void): void;
+};
+type VM = {
+    runtime: Runtime;
+    editingTarget?: Target;
+    extensionManager: {
+        isExtensionLoaded(id: string): boolean;
+        getExtensionServicePort?(): {get(name: string): Observer};
+        _loadedExtensions?: Map<string, string>;
+    };
+    on(event: string, handler: (api: API) => void): void;
+    off(event: string, handler: (api: API) => void): void;
+};
+interface Ports {
+    createHistory(options: {limit: number}): HistoryBuffer;
+    TraceSession: new (id: string) => Session;
+    mountPlayback(host: HTMLElement, japanese: boolean, actions: {
+        select(id: string): void; start(name: string, limit: number): void; stop(): void;
+        clear(): void; close(): void; highlight(id?: string): boolean;
+    }): {
+        configure(items: {id: string; label: string}[], id: string, names: string[]): void;
+        update(state: {history: HistoryBuffer; active: boolean; waiting: boolean; available: boolean; elapsed: number}): void;
+        dispose(): void;
+    };
+    workspace(): {getBlockById(id: string): {getSvgRoot(): SVGElement} | null};
+}
+const extensionId = 'kubohiroyastructureddata';
+const hosts = new WeakMap<Document, (id?: string) => void>();
+export const historyTitle = (locale: string) => /^ja/.test(locale) ? '操作履歴' : 'Operation history';
+export const openHistory = (doc: Document, id?: string) => hosts.get(doc)?.(id);
+export const hasHistory = (doc: Document) => hosts.has(doc);
+
+// Only inspect literal block inputs. Never invoke a reporter to discover names.
+function namesOf(target?: Target) {
+    if (!target) return [];
+    const blocks = target.blocks;
+    const todo = [...blocks.getScripts()];
+    const seen = new Set<string>();
+    const names = new Set<string>();
+    while (todo.length) {
+        const id = todo.pop();
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        const block = blocks.getBlock(id);
+        if (!block) continue;
+        const input = block.inputs.NAME?.block;
+        if (input && block.opcode.startsWith(extensionId + '_')) {
+            const literal = blocks.getBlock(input);
+            const value = literal?.fields.TEXT?.value;
+            if (literal?.opcode === 'text' && typeof value === 'string' && value.trim()) names.add(value.trim());
+        }
+        if (block.next) todo.push(block.next);
+        for (const child of Object.values(block.inputs)) if (child.block) todo.push(child.block);
+    }
+    return [...names];
+}
+
+export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
+    const runtime = vm.runtime;
+    const win = doc?.defaultView;
+    if (!win || !runtime?.on || !vm.on) return () => {};
+    let provider: WeakRef<Observer> | undefined;
+    let view: ReturnType<Ports['mountPlayback']> | undefined;
+    let host: HTMLElement | undefined;
+    let selected: Target | undefined;
+    let history = ports.createHistory({limit: 0});
+    let session: Session | undefined;
+    let detach: (() => void) | undefined;
+    let armed: {name: string; limit: number} | undefined;
+    let started = 0, elapsed = 0, run = 0, pending = 0;
+    let marked: SVGElement | undefined;
+    let unavailable = false;
+    const lookup = () => {
+        const manager = vm.extensionManager;
+        if (!manager?.isExtensionLoaded(extensionId)) return;
+        const service = manager._loadedExtensions?.get(extensionId);
+        return (service && manager.getExtensionServicePort?.().get(service)) || provider?.deref();
+    };
+    // Legacy unsandboxed extensions register on the VM's per-load Scratch API.
+    // Preserve the register result and keep no strong reference to an old service.
+    const capture = (api: API) => {
+        const extensions = api.extensions;
+        const register = extensions?.register;
+        if (!register || Object.isFrozen(extensions)) return;
+        const wrap = function (this: API['extensions'], extension: Observer) {
+            const result = register.call(this, extension);
+            try {
+                if (typeof extension?.observe === 'function' && extension.getInfo().id === extensionId) {
+                    provider = new WeakRef(extension);
+                    unavailable = false;
+                }
+            } catch { /* The VM owns registration and validation. */ }
+            return result;
+        };
+        try { extensions.register = wrap; } catch { /* A read-only API requires the service port. */ }
+    };
+    const highlight = (id?: string) => {
+        const block = id && selected === vm.editingTarget && selected?.blocks.getBlock(id);
+        const node = block && ports.workspace()?.getBlockById(id)?.getSvgRoot();
+        if (marked !== node) {
+            marked?.removeAttribute('data-tw-history');
+            marked = node || undefined;
+            marked?.setAttribute('data-tw-history', 'active');
+        }
+        return Boolean(marked);
+    };
+    const render = () => {
+        if (!view) return;
+        view.update({history, active: Boolean(armed), waiting: Boolean(armed && !session), available: !unavailable && Boolean(lookup()?.observe), elapsed});
+    };
+    const schedule = () => {
+        if (!view || pending) return;
+        pending = win.requestAnimationFrame(() => {pending = 0; render();});
+    };
+    // An explicit lesson marker is independent of VM compiler optimizations.
+    const compare = (event?: Comparison) => {
+        if (!event || !armed || event.targetId !== selected?.id || event.name !== armed.name ||
+            event.cloneId !== undefined || typeof event.threadId !== 'string') return;
+        const {targetId, name, threadId, blockId} = event;
+        session?.emit({op: 'compare', targetId, name, threadId, blockId});
+    };
+    const disconnect = () => {
+        runtime.off('TW_ALGORITHM_COMPARE', compare);
+        session?.stop();
+        session = undefined;
+        detach?.();
+        detach = undefined;
+    };
+    function stop() {
+        armed = undefined;
+        disconnect();
+        render();
+    }
+    function clear() {
+        history = ports.createHistory({limit: 0});
+        elapsed = 0;
+        stop();
+    }
+    function close() {
+        view?.dispose();
+        view = undefined;
+        if (pending) win.cancelAnimationFrame(pending);
+        pending = 0;
+        selected = undefined;
+        highlight();
+        clear();
+        host = undefined;
+    }
+    function select(id: string) {
+        clear();
+        const targets = runtime.targets.filter(target => target.isOriginal !== false);
+        selected = targets.find(target => target.id === id) || targets[0];
+        view?.configure(targets.map(t => ({id: t.id, label: t.getName()})), selected?.id || '', namesOf(selected));
+        render();
+    }
+    function begin() {
+        disconnect();
+        if (!armed || !selected) return;
+        history = ports.createHistory({limit: armed.limit});
+        elapsed = 0;
+        started = win.performance.now();
+        const scope = {targetId: selected.id};
+        const current = new ports.TraceSession('editor-' + ++run);
+        session = current;
+        current.subscribe({...scope, name: armed.name}, event => {
+            elapsed = win.performance.now() - started;
+            history.append(event, elapsed);
+            schedule();
+        });
+        try {
+            const source = lookup();
+            if (!source) throw Error();
+            detach = source.observe(selected, scope, current);
+            runtime.on('TW_ALGORITHM_COMPARE', compare);
+        } catch {
+            unavailable = true;
+            stop();
+        }
+        schedule();
+    }
+    const start = (name: string, limit: number) => {
+        if (!name || !selected) return;
+        armed = {name, limit};
+        begin();
+        render();
+    };
+    const open = (id?: string) => {
+        const targetId = id || vm.editingTarget?.id;
+        if (!view) {
+            host = doc.createElement('div');
+            host.id = 'tw-operation-history';
+            const locale = new URLSearchParams(win.location.search).get('lang') || doc.documentElement.lang || win.navigator.language;
+            view = ports.mountPlayback(host, /^ja/.test(locale), {start, stop, clear, close, select, highlight});
+            doc.body.append(host);
+            select(targetId);
+        } else if (id && id !== selected?.id) select(id);
+        host.shadowRoot?.querySelector<HTMLElement>('#target')?.focus();
+    };
+    const projectStart = () => {
+        if (!view) return;
+        if (armed) begin();
+        else clear();
+    };
+    const targetsChanged = () => {
+        if (selected && !runtime.targets.includes(selected)) close();
+    };
+    const listeners = {
+        PROJECT_START: projectStart, PROJECT_STOP_ALL: () => { disconnect(); schedule(); }, PROJECT_LOADED: close,
+        TARGETS_UPDATE: () => { targetsChanged(); schedule(); }, EXTENSION_ADDED: schedule, RUNTIME_DISPOSED: close
+    };
+    const style = doc.createElement('style');
+    style.textContent = '[data-tw-history="active"] > .blocklyPath{stroke:#ffad00!important;stroke-width:4px!important;filter:drop-shadow(0 0 3px #713d00)}';
+    doc.head.append(style);
+    vm.on('CREATE_UNSANDBOXED_EXTENSION_API', capture);
+    for (const [event, handler] of Object.entries(listeners)) runtime.on(event, handler);
+    hosts.set(doc, open);
+    win.addEventListener('pagehide', dispose);
+    function dispose() {
+        if (hosts.get(doc) === open) hosts.delete(doc);
+        win.removeEventListener('pagehide', dispose);
+        vm.off('CREATE_UNSANDBOXED_EXTENSION_API', capture);
+        for (const [event, handler] of Object.entries(listeners)) runtime.off(event, handler);
+        style.remove();
+        close();
+    }
+    return dispose;
+}

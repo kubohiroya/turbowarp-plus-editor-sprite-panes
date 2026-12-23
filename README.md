@@ -80,3 +80,7 @@ The existing browser CI runs the new cases without a GUI checkout, real VM, Plus
 The section icons are 24px. Backdrops are shown by a frame with a sun and mountains, and costumes by a cat's face. Resting the pointer on any icon for 0.5 seconds opens a menu of all the labels to its right. The pointer can move into the menu to choose, and leaving both or pressing Esc closes it. Keyboard focus opens it at once, and the right arrow moves into the menu. In a short pane, the icon column and the labels scroll together.
 
 The image and cat icons come from Lucide (ISC); see `THIRD_PARTY_NOTICES` for the source and license. To roll back, pin this package back to 0.13.0 in Plus Editor and redeploy.
+
+## Operation history
+
+The optional `./operation-history` adapter connects one target and one Structured Data name to a trace session and playback view supplied by the host. Open Operation history, choose a target and name, click Record, then start the project. Replay only inspects captured data. Closing, changing selection or starting the next run discards the previous history. Counts-only mode retains no frames. Explicit comparisons come from a lesson emitting `runtime.emit('TW_ALGORITHM_COMPARE', {targetId, name, threadId, blockId})`. Ordinary operators are not inferred. See the [example](docs/operation-history.png).
