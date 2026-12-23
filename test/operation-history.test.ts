@@ -173,7 +173,7 @@ test('lesson activation is scoped, optional and never silently replaces a record
     request();
     assert.deepEqual(modes,['drawer']);
     assert.equal(root.getElementById('name').value,'numbers');
-    assert.match(root.getElementById('lesson-focus').textContent,/2–4/);
+    assert.match(root.getElementById('lesson-focus').textContent,/Opened from the lesson: Practice \/ numbers.*2–4/);
     assert.deepEqual(calls,[]);
     ui.start('numbers',100);
     const original=state.history;
@@ -226,4 +226,37 @@ test('the stage reads bounds at access time and closes with its project', () => 
     runtime.emit('PROJECT_LOADED');
     assert.equal(disposed,true);
     dispose();
+});
+
+test('a valid lesson opens the inspector even before its observer is available', () => {
+    const {window} = new JSDOM('<body/>', {url:'https://example.org/?lang=ja',pretendToBeVisual:true});
+    const doc=window.document;
+    const blocks = {
+        a: {id:'a',opcode:'kubohiroyastructureddata_parseJson',inputs:{NAME:{block:'n'}},fields:{}},
+        n: {id:'n',opcode:'text',inputs:{},fields:{TEXT:{value:'数列'}}}
+    };
+    const target={id:'practice',getName:()=> '実習',blocks:{
+        getScripts:()=>['a'],getBlock:id=>blocks[id]}};
+    const runtime=Object.assign(new EventEmitter(),{targets:[target]});
+    const vm=Object.assign(new EventEmitter(),{runtime,editingTarget:target,
+        extensionManager:{isExtensionLoaded:()=>false}});
+    let configuration,state,root;
+    const modes=[];
+    const dispose=connectOperationHistory(vm,doc,{
+        createHistory:()=>({}),workspace:()=>null,
+        panel({content}){doc.body.append(content);return {show(mode){modes.push(mode)},dispose(){}}},
+        mountPlayback(host){
+            root=host.attachShadow({mode:'open'});
+            root.innerHTML='<input id="name"><nav><button id="tab-values"></button></nav>';
+            return {configure(items,id,names){configuration={id,names}},update(next){state=next},dispose(){host.remove()}};
+        }
+    });
+    runtime.emit('TW_INSPECT_DATA',{target:'実習',name:'数列',view:'array',tab:'values',focus:'read'});
+    assert.deepEqual(modes,['drawer']);
+    assert.deepEqual(configuration,{id:'practice',names:['数列']});
+    assert.equal(state.available,false);
+    assert.equal(state.active,false);
+    assert.match(root.getElementById('lesson-focus').textContent,/教材から開きました：実習 \/ 数列/);
+    dispose();
+    window.close();
 });
