@@ -81,6 +81,6 @@ The section icons are 24px. Backdrops are shown by a frame with a sun and mounta
 
 The image and cat icons come from Lucide (ISC); see `THIRD_PARTY_NOTICES` for the source and license. To roll back, pin this package back to 0.13.0 in Plus Editor and redeploy.
 
-## Operation history
+## Data Structure Inspector
 
-The optional `./operation-history` adapter connects one target and one Structured Data name to a trace session and playback view supplied by the host. Open Operation history, choose a target and name, click Record, then start the project. Replay only inspects captured data. Closing, changing selection or starting the next run discards the previous history. Counts-only mode retains no frames. Explicit comparisons come from a lesson emitting `runtime.emit('TW_ALGORITHM_COMPARE', {targetId, name, threadId, blockId})`. Ordinary operators are not inferred. See the [example](docs/operation-history.png).
+The optional `./operation-history` adapter connects one target and one Structured Data name to a trace session and playback view supplied by the host. Open Code → Data Structure Inspector, choose a target and name, click Record, then start the project. Replay only inspects captured data. Moving between a tab, a window and the drawer keeps recording. Closing a hosted panel stops recording and playback but keeps history in memory. Changing selection, changing projects or starting the next run discards it. Counts-only mode retains no frames. Explicit comparisons come from a lesson emitting `runtime.emit('TW_ALGORITHM_COMPARE', {targetId, name, threadId, blockId})`. Ordinary operators are not inferred. See the [example](docs/operation-history.png).
