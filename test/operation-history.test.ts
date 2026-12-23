@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import test from 'node:test';
 import {JSDOM} from 'jsdom';
-import {connectOperationHistory, hasHistory, openHistory} from '../dist/operation-history.js';
+import {observationCandidates, connectOperationHistory, hasHistory, openHistory} from '../dist/operation-history.js';
 
 test('record only the selected target, reattach on flag and never resume a discarded run', () => {
     const {window} = new JSDOM('<body/>', {pretendToBeVisual: true});
@@ -100,6 +100,41 @@ test('a hosted close suspends playback and preserves only the current project hi
     openHistory(doc);
     assert.equal(mounts, 2);
     assert.notEqual(state.history, original);
+    dispose();
+    window.close();
+});
+
+test('refresh target-local metadata without starting a recording or evaluating reporters', () => {
+    const {window} = new JSDOM('<body/>', {pretendToBeVisual: true});
+    const doc = window.document;
+    const targets = ['a','b'].map(id => ({id, getName: () => id, blocks: {getScripts: () => []}}));
+    const runtime = Object.assign(new EventEmitter(), {targets});
+    let ui, names, watches = 0;
+    const candidate = name => ({observable: true, reference: {name, namespace: 'structured', kind: 'structured', scope: 'target'}});
+    const observer = {observe() { watches++; }, listObservationCandidates: t => [
+        candidate(t.id), candidate('shared'), candidate('shared'), {...candidate('hidden'), observable: false},
+        null, {observable: true, reference: {name: 'other', scope: 'project'}}
+    ]};
+    const vm = Object.assign(new EventEmitter(), {runtime, editingTarget: targets[0],
+        extensionManager: {isExtensionLoaded: () => true, _loadedExtensions: new Map([['kubohiroyastructureddata','svc']]),
+            getExtensionServicePort: () => new Map([['svc', observer]])}});
+    const dispose = connectOperationHistory(vm, doc, {
+        createHistory: () => ({}), workspace: () => null,
+        mountPlayback(host, ja, actions) {
+            ui = actions;
+            return {configure(items, id, ns) { names = ns; }, update() {}, dispose() { host.remove(); }};
+        }
+    });
+    openHistory(doc, 'a');
+    assert.deepEqual(names, ['a','shared']);
+    assert.deepEqual(observationCandidates(doc, 'b').names, ['b','shared']);
+    ui.select('b');
+    assert.deepEqual(names, ['b','shared']);
+    observer.listObservationCandidates = () => [candidate('new')];
+    assert.deepEqual(ui.names(), ['new']);
+    observer.listObservationCandidates = () => { throw Error('unloaded'); };
+    assert.deepEqual(ui.names(), []);
+    assert.equal(watches, 0);
     dispose();
     window.close();
 });

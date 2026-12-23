@@ -13,6 +13,10 @@ type Session = {
 };
 type HistoryBuffer = {append(event: unknown, elapsed: number): void};
 type Observer = {
+    listObservationCandidates?(target: Target): readonly {
+        reference: {namespace: string; kind: string; scope: string; name: string};
+        observable: boolean;
+    }[];
     getInfo(): {id: string};
     observe(target: Target, scope: {targetId: string}, session: Session): () => void;
 };
@@ -40,6 +44,7 @@ interface Ports {
     createHistory(options: {limit: number}): HistoryBuffer;
     TraceSession: new (id: string) => Session;
     mountPlayback(host: HTMLElement, japanese: boolean, actions: {
+        names?(): string[];
         hosted?: boolean; select(id: string): void; start(name: string, limit: number): void; stop(): void;
         clear(): void; close(): void; highlight(id?: string): boolean;
     }): {
@@ -107,6 +112,21 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         if (!manager?.isExtensionLoaded(extensionId)) return;
         const service = manager._loadedExtensions?.get(extensionId);
         return (service && manager.getExtensionServicePort?.().get(service)) || provider?.deref();
+    };
+    const availableNames = (target?: Target) => {
+        if (!target) return [];
+        const names = new Set(namesOf(target));
+        try {
+            const items = lookup()?.listObservationCandidates?.(target);
+            if (Array.isArray(items)) for (const item of items) {
+                const ref = item?.reference;
+                if (item?.observable === true && ref?.namespace === 'structured' && ref.kind === 'structured' &&
+                    ref.scope === 'target' && typeof ref.name === 'string' && ref.name.trim()) names.add(ref.name);
+            }
+        } catch {
+            // A missing or unloading extension must not prevent manual entry.
+        }
+        return [...names];
     };
     // Legacy unsandboxed extensions register on the VM's per-load Scratch API.
     // Preserve the register result and keep no strong reference to an old service.
@@ -190,7 +210,7 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         clear();
         const targets = runtime.targets.filter(target => target.isOriginal !== false);
         selected = targets.find(target => target.id === id) || targets[0];
-        const names = namesOf(selected);
+        const names = availableNames(selected);
         view?.configure(targets.map(t => ({id: t.id, label: t.getName()})), selected?.id || '', name ? [name, ...names.filter(n => n !== name)] : names);
         render();
     }
@@ -235,6 +255,7 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
             panel = ports.panel?.({id: 'data-inspector', content: host, title: historyTitle(locale),
                 japanese: /^ja/.test(locale), onClose: suspend});
             view = ports.mountPlayback(host, /^ja/.test(locale), {start, stop, clear,
+                names: () => availableNames(selected),
                 hosted: Boolean(panel), close: () => panel ? panel.close() : close(), select, highlight});
             if (!panel) doc.body.append(host);
             select(targetId, name);
@@ -266,7 +287,7 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
     candidates.set(doc, id => {
         const target = runtime.targets.find(t => id ? t.id === id : t.isStage);
         if (!target || target.isOriginal === false) return;
-        return {id: target.id, names: namesOf(target)};
+        return {id: target.id, names: availableNames(target)};
     });
     win.addEventListener('pagehide', dispose);
     function dispose() {
