@@ -11,12 +11,14 @@ const require = createRequire(import.meta.url);
 const messageScanner = require.resolve('@kubohiroya/turbowarp-plus-editor-project-model/project-messages');
 
 async function openPane(t) {
-    const browser = await chromium.launch({headless: true});
+    const browser = await chromium.launch({headless: true, executablePath: process.env.SPRITE_PROPERTIES_CHROME});
     t.after(() => browser.close());
     const page = await browser.newPage({viewport: {width: 800, height: 600}});
     const origin = 'http://relation-wait.test';
     const files = new Map([
         ['/pane.js', fileURLToPath(new URL('../dist/sprite-function-pane.js', import.meta.url))],
+        ['/operation-history.js', fileURLToPath(new URL('../dist/operation-history.js', import.meta.url))],
+        ['/history-button.js', fileURLToPath(new URL('../dist/history-button.js', import.meta.url))],
         ['/pane.css', fileURLToPath(new URL('../src/sprite-asset-pane.css', import.meta.url))],
         ['/react-umd.js', path.join(path.dirname(require.resolve('react/package.json')), 'umd/react.development.js')],
         ['/react-dom-umd.js', path.join(path.dirname(require.resolve('react-dom/package.json')), 'umd/react-dom.development.js')]
