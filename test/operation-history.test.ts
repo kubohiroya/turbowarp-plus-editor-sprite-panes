@@ -138,3 +138,56 @@ test('refresh target-local metadata without starting a recording or evaluating r
     dispose();
     window.close();
 });
+
+test('lesson activation is scoped, optional and never silently replaces a recording', () => {
+    const {window} = new JSDOM('<body/>', {url:'https://example.org/?lang=en',pretendToBeVisual:true});
+    const doc=window.document;
+    const targets=['Practice','Other'].map(id=>({id,getName:()=>id,blocks:{getScripts:()=>[]}}));
+    const runtime=Object.assign(new EventEmitter(),{targets});
+    const calls=[];
+    let ui, state, root;
+    const ext={
+        listObservationCandidates:()=>[{observable:true,reference:{name:'numbers',namespace:'structured',kind:'structured',scope:'target'}}],
+        observe(t){calls.push(t.id);return ()=>calls.push('off')}
+    };
+    const vm=Object.assign(new EventEmitter(),{runtime,editingTarget:targets[1],
+        extensionManager:{isExtensionLoaded:()=>true,_loadedExtensions:new Map([['kubohiroyastructureddata','svc']]),
+            getExtensionServicePort:()=>new Map([['svc',ext]])}});
+    const modes=[];
+    window.localStorage.setItem('tw-plus.panel.data-inspector','window');
+    const dispose=connectOperationHistory(vm,doc,{
+        createHistory:()=>({}),workspace:()=>null,TraceSession:class{subscribe(){}stop(){}},
+        panel({content}){doc.body.append(content);return {show(mode){modes.push(mode)},dispose(){}}},
+        mountPlayback(host,ja,actions){
+            ui=actions;
+            root=host.attachShadow({mode:'open'});
+            root.innerHTML='<input id="name"><nav><button id="tab-events"></button></nav>';
+            return {configure(items,id,names){root.querySelector('input').value=names[0]},
+                update(next){state=next},dispose(){host.remove()}};
+        }
+    });
+    const request=extra=>runtime.emit('TW_INSPECT_DATA',{target:'Practice',name:'numbers',view:'array',
+        tab:'events',focus:{from:2,to:4},...extra});
+    for(const extra of [{target:'Missing'},{name:'unknown'},{tab:'bogus'},{focus:{from:5,to:1}},{record:true}])request(extra);
+    assert.deepEqual(modes,[]);
+    request();
+    assert.deepEqual(modes,['drawer']);
+    assert.equal(root.getElementById('name').value,'numbers');
+    assert.match(root.getElementById('lesson-focus').textContent,/2–4/);
+    assert.deepEqual(calls,[]);
+    ui.start('numbers',100);
+    const original=state.history;
+    request({focus:'read'});
+    window.confirm=()=>false;
+    request({target:'Other'});
+    assert.equal(state.history,original);
+    assert.equal(state.active,true);
+    assert.deepEqual(calls,['Practice']);
+    window.confirm=()=>true;
+    request({target:'Other'});
+    assert.deepEqual(calls,['Practice','off']);
+    assert.equal(state.active,false);
+    dispose();
+    assert.equal(runtime.listenerCount('TW_INSPECT_DATA'),0);
+    window.close();
+});

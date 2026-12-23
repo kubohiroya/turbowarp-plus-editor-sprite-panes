@@ -207,6 +207,7 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         host = undefined;
     }
     function select(id: string | undefined, name?: string) {
+        host?.shadowRoot?.getElementById('lesson-focus')?.remove();
         clear();
         const targets = runtime.targets.filter(target => target.isOriginal !== false);
         selected = targets.find(target => target.id === id) || targets[0];
@@ -266,6 +267,53 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         render();
         host?.shadowRoot?.querySelector<HTMLElement>('#target')?.focus();
     };
+    // The lesson suggests a selection. Only the learner may replace a session.
+    const inspect = (request: unknown) => {
+        if (!request || typeof request !== 'object' || !lookup()?.observe) return;
+        if (Object.keys(request).some(k => !['target', 'name', 'view', 'tab', 'focus'].includes(k))) return;
+        const {target, name, view: display, tab, focus} = request as Record<string, unknown>;
+        if (typeof target !== 'string' || typeof name !== 'string' || !name.trim() ||
+            (display !== 'auto' && display !== 'array') || (tab !== 'events' && tab !== 'values' && tab !== 'stats')) return;
+        const matches = runtime.targets.filter(t => t.isOriginal !== false &&
+            (target === '@stage' ? t.isStage : !t.isStage && t.getName() === target));
+        const item = matches[0];
+        if (matches.length !== 1 || !item || !availableNames(item).includes(name)) return;
+        const ja = /^ja/.test(new URLSearchParams(win.location.search).get('lang') ||
+            doc.documentElement.lang || win.navigator.language);
+        const ops = new Map([['read','読取'], ['write','書込'], ['swap','交換'], ['insert','挿入'],
+            ['delete','削除'], ['compare','明示比較']]);
+        let cue: string;
+        if (typeof focus === 'string' && ops.has(focus)) cue = ja ? ops.get(focus)! : focus;
+        else {
+            if (!focus || typeof focus !== 'object') return;
+            const {from, to} = focus as {from: number; to: number};
+            if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 1 || to < from) return;
+            cue = ja ? from + '〜' + to + '件目' : 'steps ' + from + '–' + to;
+        }
+        const old = host?.shadowRoot?.querySelector<HTMLInputElement>('#name')?.value;
+        if (view && (selected !== item || old !== name) && !win.confirm(ja ?
+            '観察対象を変更すると現在の記録が終了し、履歴が消えます。切り替えますか？' :
+            'Switch targets? This stops recording and clears the current history.')) return;
+        // Reveal any existing placement. Never recreate a closed popup from a lesson.
+        let mode: Mode | undefined;
+        if (!host || closed) {
+            mode = 'drawer';
+            try {
+                if (win.localStorage.getItem('tw-plus.panel.data-inspector') === 'tab') mode = 'tab';
+            } catch { /* storage unavailable */ }
+        }
+        open(item.id, mode, name);
+        const root = host?.shadowRoot;
+        const button = root?.getElementById('tab-' + tab);
+        if (!root || !button) return;
+        button.click();
+        const hint = root.getElementById('lesson-focus') || doc.createElement('small');
+        hint.id = 'lesson-focus';
+        hint.setAttribute('role', 'status');
+        hint.textContent = (display === 'array' ? (ja ? '配列 · ' : 'Array · ') : '') +
+            (ja ? '注目する操作　' : 'Look for ') + cue;
+        button.parentElement?.before(hint);
+    };
     const projectStart = () => {
         if (!view) return;
         if (armed) begin();
@@ -275,6 +323,7 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         if (selected && !runtime.targets.includes(selected)) close();
     };
     const listeners = {
+        TW_INSPECT_DATA: inspect,
         PROJECT_START: projectStart, PROJECT_STOP_ALL: () => { disconnect(); schedule(); }, PROJECT_LOADED: close,
         TARGETS_UPDATE: () => { targetsChanged(); schedule(); }, EXTENSION_ADDED: schedule, RUNTIME_DISPOSED: close
     };
