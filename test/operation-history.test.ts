@@ -66,3 +66,40 @@ test('record only the selected target, reattach on flag and never resume a disca
     assert.equal(runtime.listenerCount('PROJECT_START'), 0);
     window.close();
 });
+
+test('a hosted close suspends playback and preserves only the current project history', () => {
+    const {window} = new JSDOM('<body/>', {pretendToBeVisual: true});
+    const doc = window.document;
+    const target = {id: 'a', getName: () => 'A', blocks: {getScripts: () => []}};
+    const runtime = Object.assign(new EventEmitter(), {targets: [target]});
+    const vm = Object.assign(new EventEmitter(), {runtime, editingTarget: target});
+    let state, close, suspended = 0, mounts = 0;
+    const dispose = connectOperationHistory(vm, doc, {
+        createHistory: () => ({}), workspace: () => null,
+        panel({onClose}) {
+            close = onClose;
+            return {show() {}, close, dispose() {}};
+        },
+        mountPlayback() {
+            mounts++;
+            return {configure() {}, update(s) {state = s;}, suspend() {suspended++;}, dispose() {}};
+        }
+    });
+    openHistory(doc, 'a', 'drawer');
+    const original = state.history;
+    const before = suspended;
+    openHistory(doc, 'a', 'window');
+    assert.equal(suspended, before);
+    close();
+    openHistory(doc, 'a', 'tab');
+    assert.equal(mounts, 1);
+    assert.equal(suspended, before + 1);
+    assert.equal(state.active, false);
+    assert.equal(state.history, original);
+    runtime.emit('PROJECT_LOADED');
+    openHistory(doc);
+    assert.equal(mounts, 2);
+    assert.notEqual(state.history, original);
+    dispose();
+    window.close();
+});

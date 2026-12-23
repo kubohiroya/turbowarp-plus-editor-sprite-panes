@@ -1,3 +1,4 @@
+import {observationCandidates} from './operation-history.ts';
 import {HistoryButton} from './history-button.tsx';
 import React from 'react';
 import {PenIcon} from './pen-icon.tsx';
@@ -830,6 +831,8 @@ function VariablePane({variables, editable, onWrite, onEdit, locale, properties,
         else start(null);
     };
     const selected = action && action.type !== 'create' ? variables.find(variable => variable.id === action.id) : undefined;
+    const observations = typeof document === 'undefined' || clone || (!global && !targetId) ?
+        undefined : observationCandidates(document, global ? undefined : targetId);
     const showAccesses = variables.some(variable => variable.accesses);
     const showMonitors = variables.some(variable => variable.monitor);
     const sorted = sort ? variables.slice().sort((a, b) =>
@@ -839,7 +842,12 @@ function VariablePane({variables, editable, onWrite, onEdit, locale, properties,
     return <section className="tw-sprite-variables" aria-label={global ? labels.globalVariables : labels.spriteVariables}>
         <div className="tw-sprite-variables__scroll">
             {notice}
-            <HistoryButton locale={locale} targetId={global ? undefined : targetId} />
+            {Boolean(observations?.names.length) && <section className="tw-sprite-variables__temporary">
+                <h3>{/^ja/.test(locale) ? '構造化データ' : 'Structured data'}</h3>
+                {observations.names.map(name => <div key={name}>
+                    <HistoryButton locale={locale} targetId={observations.id} name={name} /> {name}
+                </div>)}
+            </section>}
             {properties && targetId && onWriteProperties &&
                 <SpritePropertiesPanel targetId={targetId} values={properties} locale={locale}
                     disabled={!editable} nameReadOnly={clone} onChange={onWriteProperties} />}

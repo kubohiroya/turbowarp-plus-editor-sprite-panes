@@ -1,4 +1,3 @@
-import {HistoryButton} from './history-button.tsx';
 import React from 'react';
 import {PlusDialogActions, PlusDialogFrame} from '@kubohiroya/turbowarp-plus-editor-windows';
 import {readMessageCallGraph, type MessageCallGraph, type MessageCallGraphScript} from './message-call-graph.ts';
@@ -2037,7 +2036,6 @@ export function SpriteFunctionPane({locale, editable, data, defaultSettings: ini
         [...graph.scripts].find(([, script]) => script.targetId === data.targetId && script.scriptId === selectedId)?.[0]);
     const hint = !editable && ordered.length > 0;
     return <section ref={list} className="tw-sprite-functions" aria-label={view ? labels.panels[view] : labels.panel} data-mode={mode}>
-        <HistoryButton locale={locale} targetId={data.targetId} />
         {(!view || mode === 'list' || hint) && <div className="tw-sprite-functions__bar">
             {!view && <Choice label={labels.view} value={settings.mode} options={labels.modes} onChange={next => change({mode: next})} />}
             {/* The graph places functions by who calls whom, so only the list can be ordered. */}

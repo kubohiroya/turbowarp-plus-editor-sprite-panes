@@ -33,23 +33,31 @@ type VM = {
     on(event: string, handler: (api: API) => void): void;
     off(event: string, handler: (api: API) => void): void;
 };
+type Mode = 'tab' | 'window' | 'drawer';
 interface Ports {
+    panel?(options: {id: string; title: string; content: HTMLElement; japanese: boolean; onClose(): void}):
+        {show(mode?: Mode): void; close(): void; dispose(): void};
     createHistory(options: {limit: number}): HistoryBuffer;
     TraceSession: new (id: string) => Session;
     mountPlayback(host: HTMLElement, japanese: boolean, actions: {
-        select(id: string): void; start(name: string, limit: number): void; stop(): void;
+        hosted?: boolean; select(id: string): void; start(name: string, limit: number): void; stop(): void;
         clear(): void; close(): void; highlight(id?: string): boolean;
     }): {
         configure(items: {id: string; label: string}[], id: string, names: string[]): void;
         update(state: {history: HistoryBuffer; active: boolean; waiting: boolean; available: boolean; elapsed: number}): void;
+        suspend?(): void;
         dispose(): void;
     };
     workspace(): {getBlockById(id: string): {getSvgRoot(): SVGElement} | null};
 }
 const extensionId = 'kubohiroyastructureddata';
-const hosts = new WeakMap<Document, (id?: string) => void>();
-export const historyTitle = (locale: string) => /^ja/.test(locale) ? '操作履歴' : 'Operation history';
-export const openHistory = (doc: Document, id?: string) => hosts.get(doc)?.(id);
+const hosts = new WeakMap<Document, (id?: string, mode?: Mode, name?: string) => void>();
+const candidates = new WeakMap<Document, (targetId?: string) => {id: string; names: string[]} | undefined>();
+export const observationCandidates = (doc: Document, targetId?: string) => candidates.get(doc)?.(targetId);
+export const historyTitle = (locale: string) => /^ja/.test(locale) ? 'データ構造の観察' : 'Data Structure Inspector';
+export const openHistory = (doc: Document, id?: string, mode?: Mode, name?: string) =>
+    hosts.get(doc)?.(id, mode, name);
+export const openInspector = (doc: Document, mode: Mode) => openHistory(doc, undefined, mode);
 export const hasHistory = (doc: Document) => hosts.has(doc);
 
 // Only inspect literal block inputs. Never invoke a reporter to discover names.
@@ -79,11 +87,13 @@ function namesOf(target?: Target) {
 
 export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
     const runtime = vm.runtime;
-    const win = doc?.defaultView;
+    const win = doc?.defaultView!;
     if (!win || !runtime?.on || !vm.on) return () => {};
     let provider: WeakRef<Observer> | undefined;
     let view: ReturnType<Ports['mountPlayback']> | undefined;
     let host: HTMLElement | undefined;
+    let panel: ReturnType<NonNullable<Ports['panel']>> | undefined;
+    let closed = false;
     let selected: Target | undefined;
     let history = ports.createHistory({limit: 0});
     let session: Session | undefined;
@@ -117,7 +127,7 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         try { extensions.register = wrap; } catch { /* A read-only API requires the service port. */ }
     };
     const highlight = (id?: string) => {
-        const block = id && selected === vm.editingTarget && selected?.blocks.getBlock(id);
+        const block = !closed && id && selected === vm.editingTarget && selected?.blocks.getBlock(id);
         const node = block && ports.workspace()?.getBlockById(id)?.getSvgRoot();
         if (marked !== node) {
             marked?.removeAttribute('data-tw-history');
@@ -149,6 +159,7 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         detach = undefined;
     };
     function stop() {
+        view?.suspend?.();
         armed = undefined;
         disconnect();
         render();
@@ -158,7 +169,14 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         elapsed = 0;
         stop();
     }
+    function suspend() {
+        closed = true;
+        stop();
+        highlight();
+    }
     function close() {
+        panel?.dispose();
+        panel = undefined;
         view?.dispose();
         view = undefined;
         if (pending) win.cancelAnimationFrame(pending);
@@ -168,11 +186,12 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         clear();
         host = undefined;
     }
-    function select(id: string) {
+    function select(id: string | undefined, name?: string) {
         clear();
         const targets = runtime.targets.filter(target => target.isOriginal !== false);
         selected = targets.find(target => target.id === id) || targets[0];
-        view?.configure(targets.map(t => ({id: t.id, label: t.getName()})), selected?.id || '', namesOf(selected));
+        const names = namesOf(selected);
+        view?.configure(targets.map(t => ({id: t.id, label: t.getName()})), selected?.id || '', name ? [name, ...names.filter(n => n !== name)] : names);
         render();
     }
     function begin() {
@@ -206,17 +225,25 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         begin();
         render();
     };
-    const open = (id?: string) => {
+    const open = (id?: string, mode?: Mode, name?: string) => {
+        closed = false;
         const targetId = id || vm.editingTarget?.id;
         if (!view) {
             host = doc.createElement('div');
             host.id = 'tw-operation-history';
             const locale = new URLSearchParams(win.location.search).get('lang') || doc.documentElement.lang || win.navigator.language;
-            view = ports.mountPlayback(host, /^ja/.test(locale), {start, stop, clear, close, select, highlight});
-            doc.body.append(host);
-            select(targetId);
-        } else if (id && id !== selected?.id) select(id);
-        host.shadowRoot?.querySelector<HTMLElement>('#target')?.focus();
+            panel = ports.panel?.({id: 'data-inspector', content: host, title: historyTitle(locale),
+                japanese: /^ja/.test(locale), onClose: suspend});
+            view = ports.mountPlayback(host, /^ja/.test(locale), {start, stop, clear,
+                hosted: Boolean(panel), close: () => panel ? panel.close() : close(), select, highlight});
+            if (!panel) doc.body.append(host);
+            select(targetId, name);
+        } else if ((id && id !== selected?.id) || (name && name !== host?.shadowRoot?.querySelector<HTMLInputElement>('#name')?.value)) {
+            select(targetId, name);
+        }
+        panel?.show(mode);
+        render();
+        host?.shadowRoot?.querySelector<HTMLElement>('#target')?.focus();
     };
     const projectStart = () => {
         if (!view) return;
@@ -236,9 +263,17 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
     vm.on('CREATE_UNSANDBOXED_EXTENSION_API', capture);
     for (const [event, handler] of Object.entries(listeners)) runtime.on(event, handler);
     hosts.set(doc, open);
+    candidates.set(doc, id => {
+        const target = runtime.targets.find(t => id ? t.id === id : t.isStage);
+        if (!target || target.isOriginal === false) return;
+        return {id: target.id, names: namesOf(target)};
+    });
     win.addEventListener('pagehide', dispose);
     function dispose() {
-        if (hosts.get(doc) === open) hosts.delete(doc);
+        if (hosts.get(doc) === open) {
+            hosts.delete(doc);
+            candidates.delete(doc);
+        }
         win.removeEventListener('pagehide', dispose);
         vm.off('CREATE_UNSANDBOXED_EXTENSION_API', capture);
         for (const [event, handler] of Object.entries(listeners)) runtime.off(event, handler);
