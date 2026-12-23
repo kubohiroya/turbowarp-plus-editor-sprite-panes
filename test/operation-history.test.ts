@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import test from 'node:test';
 import {JSDOM} from 'jsdom';
-import {observationCandidates, connectOperationHistory, hasHistory, openHistory} from '../dist/operation-history.js';
+import {observationCandidates, connectOperationHistory, connectUnavailableObservation, hasHistory, openHistory} from '../dist/operation-history.js';
 
 test('record only the selected target, reattach on flag and never resume a discarded run', () => {
     const {window} = new JSDOM('<body/>', {pretendToBeVisual: true});
@@ -266,4 +266,24 @@ test('a valid lesson opens the inspector even before its observer is available',
     assert.match(root.getElementById('lesson-focus').textContent,/教材から開きました：実習 \/ 数列/);
     dispose();
     window.close();
+});
+
+
+test('disabled inspector acknowledges explicit lesson actions in both languages and disconnects cleanly', () => {
+    for (const lang of ['ja', 'en']) {
+        const {window} = new JSDOM('<body/>');
+        const runtime = new EventEmitter(), notices = [];
+        const dispose = connectUnavailableObservation(runtime, window.document,
+            (message, japanese) => notices.push({message, japanese}), '?lang=' + lang + '&twPlusHistory=0');
+        assert.equal(notices.length, 0);
+        runtime.emit('TW_INSPECT_DATA');
+        assert.equal(notices.length, 1);
+        assert.equal(notices[0].japanese, lang === 'ja');
+        assert.match(notices[0].message, lang === 'ja' ? /観察機能を利用できません/ : /Observation is unavailable/);
+        assert.equal(hasHistory(window.document), false);
+        dispose();
+        runtime.emit('TW_INSPECT_DATA');
+        assert.equal(notices.length, 1);
+        window.close();
+    }
 });
