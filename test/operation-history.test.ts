@@ -153,11 +153,12 @@ test('lesson activation is scoped, optional and never silently replaces a record
     const vm=Object.assign(new EventEmitter(),{runtime,editingTarget:targets[1],
         extensionManager:{isExtensionLoaded:()=>true,_loadedExtensions:new Map([['kubohiroyastructureddata','svc']]),
             getExtensionServicePort:()=>new Map([['svc',ext]])}});
-    const modes=[];
+    const modes=[], notices=[];
     window.localStorage.setItem('tw-plus.panel.data-inspector','window');
     const dispose=connectOperationHistory(vm,doc,{
         createHistory:()=>({}),workspace:()=>null,TraceSession:class{subscribe(){}stop(){}},
-        panel({content}){doc.body.append(content);return {show(mode){modes.push(mode)},dispose(){}}},
+        notify(text){notices.push(text)},
+        panel({content}){doc.body.append(content);return {show(mode,report){modes.push(mode);report?.({mode:mode??'tab'})},dispose(){}}},
         mountPlayback(host,ja,actions){
             ui=actions;
             root=host.attachShadow({mode:'open'});
@@ -171,7 +172,9 @@ test('lesson activation is scoped, optional and never silently replaces a record
     for(const extra of [{target:'Missing'},{name:'unknown'},{tab:'bogus'},{focus:{from:5,to:1}},{record:true}])request(extra);
     assert.deepEqual(modes,[]);
     request();
-    assert.deepEqual(modes,['drawer']);
+    assert.deepEqual(modes,['tab']);
+    assert.match(notices[0],/not found/);
+    assert.match(notices.at(-1),/editor split tab.*Practice \/ numbers/);
     assert.equal(root.getElementById('name').value,'numbers');
     assert.match(root.getElementById('lesson-focus').textContent,/Opened from the lesson: Practice \/ numbers.*2–4/);
     assert.deepEqual(calls,[]);
@@ -183,6 +186,7 @@ test('lesson activation is scoped, optional and never silently replaces a record
     assert.equal(state.history,original);
     assert.equal(state.active,true);
     assert.deepEqual(calls,['Practice']);
+    assert.match(notices.at(-1),/cancelled.*unchanged/);
     window.confirm=()=>true;
     request({target:'Other'});
     assert.deepEqual(calls,['Practice','off']);
@@ -241,10 +245,12 @@ test('a valid lesson opens the inspector even before its observer is available',
     const vm=Object.assign(new EventEmitter(),{runtime,editingTarget:target,
         extensionManager:{isExtensionLoaded:()=>false}});
     let configuration,state,root;
-    const modes=[];
+    const modes=[],notices=[];
+    // An existing explicit drawer preference is respected.
+    window.localStorage.setItem('tw-plus.panel.data-inspector','drawer');
     const dispose=connectOperationHistory(vm,doc,{
-        createHistory:()=>({}),workspace:()=>null,
-        panel({content}){doc.body.append(content);return {show(mode){modes.push(mode)},dispose(){}}},
+        createHistory:()=>({}),workspace:()=>null,notify(text){notices.push(text)},
+        panel({content,avoidStage}){assert.equal(avoidStage,true);doc.body.append(content);return {show(mode,report){modes.push(mode);report?.({mode,besideStage:true})},dispose(){}}},
         mountPlayback(host){
             root=host.attachShadow({mode:'open'});
             root.innerHTML='<input id="name"><nav><button id="tab-values"></button></nav>';
@@ -255,6 +261,7 @@ test('a valid lesson opens the inspector even before its observer is available',
     assert.deepEqual(modes,['drawer']);
     assert.deepEqual(configuration,{id:'practice',names:['数列']});
     assert.equal(state.available,false);
+    assert.match(notices.at(-1),/ステージ横の引き出し.*実習 \/ 数列.*利用できません/);
     assert.equal(state.active,false);
     assert.match(root.getElementById('lesson-focus').textContent,/教材から開きました：実習 \/ 数列/);
     dispose();
