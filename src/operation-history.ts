@@ -45,9 +45,11 @@ type VM = {
     off(event: string, handler: (api: API) => void): void;
 };
 type Mode = 'tab' | 'window' | 'drawer';
+type Reveal = {mode: Mode | 'standalone'; fallback?: boolean; besideStage?: boolean};
 interface Ports {
-    panel?(options: {id: string; title: string; content: HTMLElement; japanese: boolean; onClose(): void}):
-        {show(mode?: Mode): void; close(): void; dispose(): void};
+    panel?(options: {id: string; title: string; content: HTMLElement; japanese: boolean; avoidStage?: boolean; onClose(): void}):
+        {show(mode?: Mode, report?: (result: Reveal) => void): void; close(): void; dispose(): void};
+    notify?(text: string, japanese: boolean): void;
     createHistory(options: {limit: number}): HistoryBuffer;
     TraceSession: new (id: string) => Session;
     mountPlayback(host: HTMLElement, japanese: boolean, actions: {
@@ -274,7 +276,7 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         begin();
         render();
     };
-    const open = (id?: string, mode?: Mode, name?: string) => {
+    const open = (id?: string, mode?: Mode, name?: string, report?: (result: Reveal) => void) => {
         closed = false;
         const targetId = id || vm.editingTarget?.id;
         if (!view) {
@@ -282,7 +284,7 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
             host.id = 'tw-operation-history';
             const locale = new URLSearchParams(win.location.search).get('lang') || doc.documentElement.lang || win.navigator.language;
             panel = ports.panel?.({id: 'data-inspector', content: host, title: historyTitle(locale),
-                japanese: /^ja/.test(locale), onClose: suspend});
+                japanese: /^ja/.test(locale), avoidStage: true, onClose: suspend});
             view = ports.mountPlayback(host, /^ja/.test(locale), {start, stop, clear,
                 ...(runtime.renderer?.addOverlay && runtime.renderer.removeOverlay ? {renderer: runtime.renderer} : {}),
                 bounds: event => ranges.get(event),
@@ -293,46 +295,71 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         } else if ((id && id !== selected?.id) || (name && name !== host?.shadowRoot?.querySelector<HTMLInputElement>('#name')?.value)) {
             select(targetId, name);
         }
-        panel?.show(mode);
+        const focus = () => host?.shadowRoot?.querySelector<HTMLElement>('#target')?.focus();
+        if (panel) panel.show(mode, result => {focus(); report?.(result);});
+        else {focus(); report?.({mode:'standalone'});}
         render();
-        host?.shadowRoot?.querySelector<HTMLElement>('#target')?.focus();
     };
     // The lesson suggests a selection. Only the learner may replace a session.
     const inspect = (request: unknown) => {
-        if (!request || typeof request !== 'object') return;
-        if (Object.keys(request).some(k => !['target', 'name', 'view', 'tab', 'focus'].includes(k))) return;
+        const ja = /^ja/.test(new URLSearchParams(win.location.search).get('lang') ||
+            doc.documentElement.lang || win.navigator.language);
+        const notify = (jp: string, en: string) => ports.notify?.(ja ? jp : en, ja);
+        const invalid = () => notify('教材の観察指定を確認できませんでした。コードメニューから手動で開けます。',
+            'The lesson observation request is invalid. Open the inspector manually from Code.');
+        if (!request || typeof request !== 'object') return invalid();
+        if (Object.keys(request).some(k => !['target', 'name', 'view', 'tab', 'focus'].includes(k))) return invalid();
         const {target, name, view: display, tab, focus} = request as Record<string, unknown>;
         if (typeof target !== 'string' || typeof name !== 'string' || !name.trim() ||
-            (display !== 'auto' && display !== 'array') || (tab !== 'events' && tab !== 'values' && tab !== 'stats')) return;
+            (display !== 'auto' && display !== 'array') || (tab !== 'events' && tab !== 'values' && tab !== 'stats')) return invalid();
         const matches = runtime.targets.filter(t => t.isOriginal !== false &&
             (target === '@stage' ? t.isStage : !t.isStage && t.getName() === target));
         const item = matches[0];
-        if (matches.length !== 1 || !item || !availableNames(item).includes(name)) return;
-        const ja = /^ja/.test(new URLSearchParams(win.location.search).get('lang') ||
-            doc.documentElement.lang || win.navigator.language);
+        if (matches.length !== 1 || !item || !availableNames(item).includes(name)) {
+            return notify('教材の観察対象が見つかりません。作品とデータ名を確認してください。',
+                'The lesson observation target was not found. Check the project and data name.');
+        }
         const ops = new Map([['read','読取'], ['write','書込'], ['swap','交換'], ['insert','挿入'],
             ['delete','削除'], ['compare','明示比較']]);
         let cue: string;
         if (typeof focus === 'string' && ops.has(focus)) cue = ja ? ops.get(focus)! : focus;
         else {
-            if (!focus || typeof focus !== 'object') return;
+            if (!focus || typeof focus !== 'object') return invalid();
             const {from, to} = focus as {from: number; to: number};
-            if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 1 || to < from) return;
+            if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 1 || to < from) return invalid();
             cue = ja ? from + '〜' + to + '件目' : 'steps ' + from + '–' + to;
         }
         const old = host?.shadowRoot?.querySelector<HTMLInputElement>('#name')?.value;
         if (view && (selected !== item || old !== name) && !win.confirm(ja ?
             '観察対象を変更すると現在の記録が終了し、履歴が消えます。切り替えますか？' :
-            'Switch targets? This stops recording and clears the current history.')) return;
-        // Reveal any existing placement. Never recreate a closed popup from a lesson.
+            'Switch targets? This stops recording and clears the current history.')) {
+            return notify('観察対象の切り替えを取り消しました。既存の記録は保持されています。',
+                'Observation target switch cancelled. The existing recording is unchanged.');
+        }
+        // First lesson launch uses the split tab, keeping the stage and code visible.
+        // Respect a saved drawer/tab choice or reveal a live popup; never reopen a closed popup from a lesson.
         let mode: Mode | undefined;
         if (!host || closed) {
-            mode = 'drawer';
+            mode = 'tab';
             try {
-                if (win.localStorage.getItem('tw-plus.panel.data-inspector') === 'tab') mode = 'tab';
+                if (win.localStorage.getItem('tw-plus.panel.data-inspector') === 'drawer') mode = 'drawer';
             } catch { /* storage unavailable */ }
         }
-        open(item.id, mode, name);
+        const label = (item.isStage ? (ja ? 'ステージ' : 'Stage') : item.getName()) + ' / ' + name;
+        const announced = (result: Reveal) => {
+            const location = result.mode === 'tab' ? (ja ? 'Editorの分割タブ' : 'an editor split tab') :
+                result.mode === 'window' ? (ja ? '別ウィンドウ' : 'a separate window') :
+                result.mode === 'drawer' ? (result.besideStage ? (ja ? 'ステージ横の引き出し' : 'the drawer beside the stage') :
+                    (ja ? '引き出し（会話と重なるときは「隠す」またはレイアウトを選択）' :
+                        'the drawer (hide it or change the layout if it covers the lesson)')) :
+                (ja ? '観察パネル' : 'the inspector');
+            const prefix = result.fallback ? (ja ? '指定の表示先を開けなかったため、' : 'Requested layout unavailable; ') : '';
+            const unavailableMessage = !lookup()?.observe || unavailable ? (ja ? ' 観察機能はまだ利用できません。' :
+                ' The observation service is not available yet.') : '';
+            ports.notify?.(prefix + (ja ? location + 'に「データ構造の観察」を開きました：' : 'Opened Data Structure Inspector in ' + location + ': ') +
+                label + unavailableMessage, ja);
+        };
+        open(item.id, mode, name, announced);
         const root = host?.shadowRoot;
         const button = root?.getElementById('tab-' + tab);
         if (!root || !button) return;
@@ -340,8 +367,7 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         const hint = root.getElementById('lesson-focus') || doc.createElement('small');
         hint.id = 'lesson-focus';
         hint.setAttribute('role', 'status');
-        hint.textContent = (ja ? '教材から開きました：' : 'Opened from the lesson: ') +
-            (item.isStage ? (ja ? 'ステージ' : 'Stage') : item.getName()) + ' / ' + name + ' · ' +
+        hint.textContent = (ja ? '教材から開きました：' : 'Opened from the lesson: ') + label + ' · ' +
             (display === 'array' ? (ja ? '配列 · ' : 'Array · ') : '') +
             (ja ? '注目する操作　' : 'Look for ') + cue;
         button.parentElement?.before(hint);
