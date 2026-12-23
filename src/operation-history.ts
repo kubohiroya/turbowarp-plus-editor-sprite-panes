@@ -3,7 +3,9 @@ type Target = {
     variables?: Record<string, {value: unknown}>;
     id: string; isStage?: boolean; isOriginal?: boolean; getName(): string;
     blocks: {getBlock(id: string): Block; getScripts(): string[]};
+    getCurrentCostume?(): {asset?: CostumeAsset} | undefined;
 };
+type CostumeAsset = {encodeDataURI?(): string};
 type Block = {id: string; opcode: string; next?: string; inputs: Record<string, {block?: string}>;
     fields: Record<string, {value: unknown}>};
 type Comparison = {targetId: string; name: string; threadId: string; blockId?: string; cloneId?: string};
@@ -59,7 +61,7 @@ interface Ports {
         hosted?: boolean; select(id: string): void; start(name: string, limit: number): void; stop(): void;
         clear(): void; close(): void; highlight(id?: string): boolean;
     }): {
-        configure(items: {id: string; label: string}[], id: string, names: string[]): void;
+        configure(items: {id: string; label: string; icon(): string | undefined}[], id: string, names: string[]): void;
         update(state: {history: HistoryBuffer; active: boolean; waiting: boolean; available: boolean; elapsed: number}): void;
         suspend?(): void;
         dispose(): void;
@@ -90,6 +92,21 @@ export function connectUnavailableObservation(runtime: Pick<Runtime, 'on' | 'off
     return () => runtime?.off?.('TW_INSPECT_DATA', unavailable);
 }
 
+const thumbnails = new WeakMap<CostumeAsset, string>();
+
+/** The costume or backdrop on show now, as the sprite tabs show it. */
+function thumbnailOf(target: Target) {
+    try {
+        const asset = target.getCurrentCostume?.()?.asset;
+        if (!asset?.encodeDataURI) return undefined;
+        const image = thumbnails.get(asset) ?? asset.encodeDataURI();
+        thumbnails.set(asset, image);
+        return image;
+    } catch {
+        // An unavailable costume must not prevent choosing the target.
+        return undefined;
+    }
+}
 
 // Only inspect literal block inputs. Never invoke a reporter to discover names.
 function namesOf(target?: Target) {
@@ -256,7 +273,7 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         const targets = runtime.targets.filter(target => target.isOriginal !== false);
         selected = targets.find(target => target.id === id) || targets[0];
         const names = availableNames(selected);
-        view?.configure(targets.map(t => ({id: t.id, label: t.getName()})), selected?.id || '', name ? [name, ...names.filter(n => n !== name)] : names);
+        view?.configure(targets.map(t => ({id: t.id, label: t.getName(), icon: () => thumbnailOf(t)})), selected?.id || '', name ? [name, ...names.filter(n => n !== name)] : names);
         render();
     }
     function begin() {
