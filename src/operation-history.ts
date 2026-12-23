@@ -299,7 +299,7 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
     };
     // The lesson suggests a selection. Only the learner may replace a session.
     const inspect = (request: unknown) => {
-        if (!request || typeof request !== 'object' || !lookup()?.observe) return;
+        if (!request || typeof request !== 'object') return;
         if (Object.keys(request).some(k => !['target', 'name', 'view', 'tab', 'focus'].includes(k))) return;
         const {target, name, view: display, tab, focus} = request as Record<string, unknown>;
         if (typeof target !== 'string' || typeof name !== 'string' || !name.trim() ||
@@ -340,7 +340,9 @@ export function connectOperationHistory(vm: VM, doc: Document, ports: Ports) {
         const hint = root.getElementById('lesson-focus') || doc.createElement('small');
         hint.id = 'lesson-focus';
         hint.setAttribute('role', 'status');
-        hint.textContent = (display === 'array' ? (ja ? '配列 · ' : 'Array · ') : '') +
+        hint.textContent = (ja ? '教材から開きました：' : 'Opened from the lesson: ') +
+            (item.isStage ? (ja ? 'ステージ' : 'Stage') : item.getName()) + ' / ' + name + ' · ' +
+            (display === 'array' ? (ja ? '配列 · ' : 'Array · ') : '') +
             (ja ? '注目する操作　' : 'Look for ') + cue;
         button.parentElement?.before(hint);
     };
