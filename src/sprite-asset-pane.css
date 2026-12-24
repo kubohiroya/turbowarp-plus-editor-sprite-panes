@@ -211,12 +211,7 @@
 .tw-sprite-variables__table .tw-sprite-variables__type-cell {
     inline-size: 1%;
     text-align: center;
-}
-
-.tw-sprite-variables__type {
-    display: inline-flex;
-    font-size: 1rem;
-    vertical-align: middle;
+    white-space: nowrap;
 }
 
 .tw-sprite-variables__list-preview,

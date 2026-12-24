@@ -46,8 +46,8 @@ test('mixed variable rows retain their previews, access counts and sorting', {ti
     const pane = page.getByRole('region', {name: 'スプライト変数', exact: true});
     const row = (label: string) => pane.getByRole('row').filter({has: page.getByRole('rowheader', {name: new RegExp(`^${label}(?: 変数名を変更)?$`)})});
     const colors = row('Colors');
-    await expect(colors.getByRole('img', {name: 'リスト', exact: true})).toHaveAttribute('title', 'リスト');
-    await expect(row('Count').getByRole('img', {name: '変数', exact: true})).toHaveAttribute('title', '変数');
+    await expect(colors.getByRole('cell', {name: 'リスト', exact: true})).toBeVisible();
+    await expect(row('Count').getByRole('cell', {name: '変数', exact: true})).toBeVisible();
     await expect(colors.getByRole('listitem')).toHaveText(['赤', '20', '青', '緑', '黒', '+1']);
     await expect(colors.getByRole('link', {name: 'Colors: 読み取り 1'})).toBeVisible();
     await expect(colors.getByRole('link', {name: 'Colors: 変更 1'})).toBeVisible();
