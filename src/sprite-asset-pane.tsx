@@ -877,10 +877,7 @@ function VariablePane({variables, editable, onWrite, onEdit, locale, properties,
                                 onChange={event => variable.monitor.setVisible(event.currentTarget.checked)} />}
                         </td>}
                         <td className="tw-sprite-variables__type-cell">
-                            <span className="tw-sprite-variables__type" role="img"
-                                aria-label={list ? labels.list : labels.variable} title={list ? labels.list : labels.variable}>
-                                <VariableTypeIcon list={list} />
-                            </span>
+                            {list ? labels.list : labels.variable}
                         </td>
                         <th scope="row">
                             {variableName(variable)}

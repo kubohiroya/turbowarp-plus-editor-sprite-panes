@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test, {type TestContext} from 'node:test';
+import {EventEmitter} from 'node:events';
+import {connectOperationHistory, hasHistory} from '../dist/operation-history.js';
 import {JSDOM} from 'jsdom';
 import React, {act} from 'react';
 import {SpriteEditorToolbar, spriteEditorSections, createSpriteEditorSectionIcon} from '../dist/sprite-editor-toolbar.js';
@@ -33,6 +35,17 @@ test('the sections read scripts, then media, then data, with a line before each 
         ['自由配置', 'ハット・関数一覧', '呼び出し関係', 'コスチューム画像', '音', '変数', 'メッセージ']);
     assert.deepEqual(buttons.filter(button => button.hasAttribute('data-group-start')).map(button => button.getAttribute('aria-label')),
         ['コスチューム画像', '変数']);
+});
+
+test('the section rail has no standalone inspector launcher when observation is available', t => {
+    const runtime = Object.assign(new EventEmitter(), {targets: []});
+    const vm = Object.assign(new EventEmitter(), {runtime});
+    const dispose = connectOperationHistory(vm, document, {createHistory: () => ({})});
+    t.after(dispose);
+    assert.ok(hasHistory(document));
+    const container = render(t, {propertiesInVariables: true, section: 'variables'});
+    assert.ok(container.querySelector('[role="tab"][data-section="variables"]'));
+    assert.equal(container.querySelector('.tw-data-inspector'), null);
 });
 
 test('saved layouts keep their section numbers, with the call graph added at the end', () => {

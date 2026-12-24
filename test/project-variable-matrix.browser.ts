@@ -22,8 +22,8 @@ const projectVariables = [
     {id: 'plain-cloud-name', name: '☁ メモ', value: 0, isCloud: false},
     {id: 'project-list', name: 'リスト', value: []}
 ];
-window.showVariables = global => ReactDOM.flushSync(() => root.render(React.createElement(SpriteAssetPane, {
-    key: global ? 'global' : 'local', kind: 'variables', locale: 'ja', editable: true,
+window.showVariables = (global, locale = 'ja') => ReactDOM.flushSync(() => root.render(React.createElement(SpriteAssetPane, {
+    key: global ? 'global' : 'local', kind: 'variables', locale, editable: true,
     global: global ? {canAddCloudVariable: true} : undefined,
     variables: global ? projectVariables : localVariables, onWrite() {}, onEdit() {}
 })));
@@ -34,6 +34,7 @@ test('variable rows distinguish a cloud flag from a cloud glyph and distinguish 
     const page = await openAssetPane(t, html);
     const local = page.getByRole('region', {name: 'スプライト変数', exact: true});
     await expect(local.getByText('このスプライト専用の変数です。')).toBeVisible();
+    await expect(local.getByRole('cell', {name: '変数', exact: true})).toBeVisible();
     await expect(local.getByRole('rowheader')).toHaveText(['得点']);
     await expect(local.getByRole('img', {name: 'クラウド変数', exact: true})).toHaveCount(0);
     await expect(local.locator('.tw-sprite-variables__scope')).toHaveCount(0);
@@ -46,7 +47,19 @@ test('variable rows distinguish a cloud flag from a cloud glyph and distinguish 
     await expect(cloud).toHaveCount(2);
     await expect(cloud.first()).toHaveCSS('color', 'rgb(35, 153, 194)');
     await expect(project.getByRole('rowheader', {name: '☁ メモ'}).getByRole('img')).toHaveCount(0);
-    await expect(project.getByRole('img', {name: 'リスト', exact: true})).toHaveCount(1);
+    await expect(project.getByRole('cell', {name: 'リスト', exact: true})).toBeVisible();
+    await expect(project.getByRole('cell', {name: '変数', exact: true})).toHaveCount(4);
     await expect(project.locator('.tw-sprite-variables__scope')).toHaveCount(0);
     await expect(project.getByRole('textbox', {name: '得点', exact: true})).toHaveValue('23');
+});
+
+test('English type names remain visible in narrow variable tables', async t => {
+    const page = await openAssetPane(t, html);
+    await page.evaluate(() => {
+        document.querySelector('main').style.width = '320px';
+        (window as unknown as {showVariables(global: boolean, locale: string): void}).showVariables(true, 'en');
+    });
+    const rows = page.locator('td.tw-sprite-variables__type-cell');
+    await expect(rows).toHaveText(['Variable', 'Variable', 'Variable', 'Variable', 'List']);
+    await expect(rows.first()).toHaveCSS('white-space', 'nowrap');
 });

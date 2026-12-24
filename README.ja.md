@@ -63,7 +63,7 @@ MPL-2.0。`@kubohiroya/turbowarp-plus-editor-layout` から切り出したペイ
 
 ## Plus Editor から移す変数テーブルとリスト編集の検証（#741）
 
-`test/editor-variable-details.browser.ts` は、Plus Editor の分類29番にあった種類アイコン・リストの先頭5項目と残数・参照数・読み取り/変更/種類による並べ替えと、編集ボタンの hover・ダイアログの背景・キャンセル・項目の移動/削除/追加とフォーカスを2件に切り出す。元の期待値と操作を保持し、保存で数値変換した配列を1回だけ `onWrite` に返し、キャンセルでは返さないことも確かめる。公開 `SpriteAssetPane` と `sprite-asset-pane.css` を直接使う。
+`test/editor-variable-details.browser.ts` は、Plus Editor の分類29番にあった種類名の表示・リストの先頭5項目と残数・参照数・読み取り/変更/種類による並べ替えと、編集ボタンの hover・ダイアログの背景・キャンセル・項目の移動/削除/追加とフォーカスを2件に切り出す。元の期待値と操作を保持し、保存で数値変換した配列を1回だけ `onWrite` に返し、キャンセルでは返さないことも確かめる。公開 `SpriteAssetPane` と `sprite-asset-pane.css` を直接使う。
 
 既存 asset pane browser 2件の本文とHTMLは内容不変で、経路設定と headless browser の起動だけを `test/asset-pane-browser-host.ts` に抽出した。元の Plus Editor テストは GPL-3.0-or-later を保持し、`test/LICENSE.GPL-3.0` にライセンスを置く。共通hostは既存のMPL-2.0。テスト・host・テスト用ライセンスはnpm配布物に含めない。既存 `npm run test:browser` とCIが、GUI checkout・VM・Plus Editorビルド・環境変数なしで新2件を実行する。製品ソース・依存・版・CI設定は変更しない。
 
@@ -85,7 +85,7 @@ MPL-2.0。`@kubohiroya/turbowarp-plus-editor-layout` から切り出したペイ
 
 ## データ構造の観察
 
-対応版の Plus Editor では「コード → データ構造の観察」、左ツールバー、変数一覧の構造化データ名から開きます。対応する構造化データ拡張（0.14.1 で検証）を読み込み、対象とデータ名を選んで「記録開始」を押し、緑の旗で実行します。対象の選択肢には、名前の前に、表示中のコスチュームまたは背景の画像が付きます。名前の候補はブロック内の文字列から取得します。動的な名前は直接入力できます。
+対応版の Plus Editor では「コード」→「データ構造の観察」または変数一覧の構造化データ名の横にあるボタンから開きます。対応する構造化データ拡張（0.14.1 で検証）を読み込み、対象とデータ名を選んで「記録開始」を押し、緑の旗で実行します。対象の選択肢には、名前の前に、表示中のコスチュームまたは背景の画像が付きます。名前の候補はブロック内の文字列から取得します。動的な名前は直接入力できます。
 
 ![4件目の交換で配列の2要素と実行ブロックを強調した画面](docs/operation-history.png)
 
