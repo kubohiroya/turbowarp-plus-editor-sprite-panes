@@ -202,6 +202,7 @@ const english = {
     showOnStage: 'Show %1 in the Run view (Stage)',
     showOriginalOnStage: 'Show the original sprite’s %1 in the Run view (Stage)',
     stageColumn: 'Run view',
+    stageColumnTitle: 'Show in the Run view (Stage)',
     showInPanel: 'Show %1 in the variable panel',
     showOriginalInPanel: 'Show the original sprite’s %1 in the variable panel',
     panelColumn: 'Show',
@@ -253,6 +254,7 @@ const japanese: typeof english = {
     showOnStage: '「%1」を実行画面（ステージ）に表示',
     showOriginalOnStage: '元のスプライトの「%1」を実行画面（ステージ）に表示',
     stageColumn: '実行画面',
+    stageColumnTitle: '実行画面（ステージ）に表示',
     showInPanel: '「%1」を変数パネルに表示',
     showOriginalInPanel: '元のスプライトの「%1」を変数パネルに表示',
     panelColumn: '表示',
@@ -594,18 +596,32 @@ type SortColumn = 'stageColumn' | 'panelColumn' | 'type' | 'name' | 'value' | 'r
 type SortDirection = 'ascending' | 'descending';
 type Sort = {column: SortColumn; direction: SortDirection};
 
+/** Where a checkbox shows the variable: the variable panel, drawn as the Variables section is, and the stage. */
+const columnIcons: Partial<Record<SortColumn, React.ReactNode>> = {
+    panelColumn: <svg className="tw-sprite-variables__column-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+        strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+        <path d="M5 2H3v12h2m6-12h2v12h-2M6 6l4 4m0-4-4 4" />
+    </svg>,
+    stageColumn: <svg className="tw-sprite-variables__column-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d="M3.5 2.5C6 .8 8.5 4.5 13.5 2.5v7C8.5 11.5 6 7.8 3.5 9.5Z" fill="#4cbf56" />
+        <path d="M3.5 1.5v13" fill="none" stroke="#3a9143" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+};
+
 /** A column header that sorts the whole table, ascending first and then descending on each press. */
-function SortHeader({label, direction, onSort, className, title}: {
+function SortHeader({label, icon, direction, onSort, className, title}: {
     label: string;
+    /** Shown instead of the label, which then names the button for assistive technology. */
+    icon?: React.ReactNode;
     direction?: SortDirection;
     onSort(direction: SortDirection): void;
     className?: string;
     title?: string;
 }) {
     return <th scope="col" className={className} aria-sort={direction} title={title}>
-        <button type="button" className="tw-sprite-variables__sort"
+        <button type="button" className="tw-sprite-variables__sort" aria-label={icon ? label : undefined}
             onClick={() => onSort(direction === 'ascending' ? 'descending' : 'ascending')}>
-            {label}
+            {icon ?? label}
             <svg viewBox="0 0 10 16" aria-hidden="true" focusable="false">
                 <path d="M1 6 5 1l4 5Z" data-active={direction === 'ascending'} />
                 <path d="m1 10 4 5 4-5Z" data-active={direction === 'descending'} />
@@ -850,7 +866,8 @@ function VariablePane({variables, editable, onWrite, onEdit, locale, properties,
     const sorted = sort ? variables.slice().sort((a, b) =>
         (sort.direction === 'ascending' ? 1 : -1) * compareVariables(a, b, sort.column, collator)) : variables;
     const header = (column: SortColumn, className?: string) => <SortHeader label={labels[column]} className={className}
-        title={column === 'panelColumn' ? labels.panelColumnTitle : undefined}
+        icon={columnIcons[column]}
+        title={column === 'panelColumn' ? labels.panelColumnTitle : column === 'stageColumn' ? labels.stageColumnTitle : undefined}
         direction={sort?.column === column ? sort.direction : undefined} onSort={direction => setSort({column, direction})} />;
     return <section className="tw-sprite-variables" aria-label={global ? labels.globalVariables : labels.spriteVariables}>
         <div className="tw-sprite-variables__scroll">

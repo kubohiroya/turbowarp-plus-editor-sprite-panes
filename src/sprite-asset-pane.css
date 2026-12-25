@@ -199,6 +199,19 @@
     opacity: .55;
 }
 
+.tw-sprite-variables__sort .tw-sprite-variables__column-icon {
+    inline-size: 1.15rem;
+    block-size: 1.15rem;
+}
+
+.tw-sprite-variables__sort .tw-sprite-variables__column-icon[fill="none"] {
+    fill: none;
+}
+
+.tw-sprite-variables__sort .tw-sprite-variables__column-icon path {
+    opacity: 1;
+}
+
 .tw-sprite-variables__sort:hover path,
 .tw-sprite-variables__sort path[data-active="true"] {
     opacity: 1;
