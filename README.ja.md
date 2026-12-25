@@ -98,4 +98,4 @@ MPL-2.0。`@kubohiroya/turbowarp-plus-editor-layout` から切り出したペイ
 
 ## 変数パネルの列
 
-host が変数ごとに `panel: {visible, setVisible}` を渡すと、変数の一覧の「実行画面」の左に「パネル」の列を表示します。チェックした変数の表示と記憶は host（Plus Editor では Workbench の変数パネル）が担当します。渡さない host では列を表示しません。クローンの一覧では元のスプライトの設定を切り替えます。
+host が変数ごとに `panel: {visible, setVisible}` を渡すと、変数の一覧の「実行画面」の左に「表示」の列を表示します。チェックした変数の表示と記憶は host（Plus Editor では Workbench の変数パネル）が担当します。渡さない host では列を表示しません。クローンの一覧では元のスプライトの設定を切り替えます。

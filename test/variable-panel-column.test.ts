@@ -12,7 +12,7 @@ const render = (variables: object[], locale = 'ja') => renderToStaticMarkup(crea
 
 test('the variable list has a checkbox for the variable panel beside the one for the stage', () => {
     const html = render([{id: 'a', name: '得点', value: 1, monitor: show(false), panel: show(true)}]);
-    assert.ok(html.indexOf('パネル') < html.indexOf('実行画面'));
+    assert.match(html, /title="変数パネルに表示"[^]*?>表示<[^]*>実行画面</);
     const box = html.match(/<input[^>]*data-variable-panel[^>]*>/)![0];
     assert.match(box, /aria-label="「得点」を変数パネルに表示"/);
     assert.match(box, /checked/);
@@ -20,5 +20,5 @@ test('the variable list has a checkbox for the variable panel beside the one for
 });
 
 test('without a variable panel in the host the column is absent', () => {
-    assert.doesNotMatch(render([{id: 'a', name: '得点', value: 1, monitor: show(false)}]), /data-variable-panel|パネル/);
+    assert.doesNotMatch(render([{id: 'a', name: '得点', value: 1, monitor: show(false)}]), /data-variable-panel|変数パネル/);
 });
