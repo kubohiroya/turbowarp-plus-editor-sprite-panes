@@ -315,7 +315,8 @@ export function SpriteCloneVariables(props: ViewProps & {
     const variables = clone.variables.map(variable => ({
         ...variable,
         accesses: byId.get(variable.id)?.accesses,
-        monitor: byId.get(variable.id)?.monitor
+        monitor: byId.get(variable.id)?.monitor,
+        panel: byId.get(variable.id)?.panel
     }));
     return <SpriteAssetPane kind="variables" key={clone.id} targetId={clone.id}
         locale={props.locale} editable={props.editable} clone properties={clone.properties} variables={variables}
