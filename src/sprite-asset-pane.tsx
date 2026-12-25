@@ -144,6 +144,8 @@ export interface SpriteVariable {
     scope?: 'local' | 'global';
     isCloud?: boolean;
     monitor?: {visible: boolean; setVisible(visible: boolean): void};
+    /** Whether the host's variable panel, apart from the stage, lists this variable. */
+    panel?: {visible: boolean; setVisible(visible: boolean): void};
     accesses?: {read: number; write: number; open(access: 'read' | 'write'): void};
 }
 
@@ -200,6 +202,9 @@ const english = {
     showOnStage: 'Show %1 in the Run view (Stage)',
     showOriginalOnStage: 'Show the original sprite’s %1 in the Run view (Stage)',
     stageColumn: 'Run view',
+    showInPanel: 'Show %1 in the variable panel',
+    showOriginalInPanel: 'Show the original sprite’s %1 in the variable panel',
+    panelColumn: 'Panel',
     local: 'Sprite', global: 'Project', cloudVariable: 'Cloud variable', emptyCostumes: 'No costumes', emptySounds: 'No sounds',
     emptyVariables: 'No variables or lists', selectCostume: 'Select a costume', selectSound: 'Select a sound',
     imageUnavailable: 'Image unavailable', waveformUnavailable: 'Waveform unavailable', waveform: 'Waveform',
@@ -247,6 +252,9 @@ const japanese: typeof english = {
     showOnStage: '「%1」を実行画面（ステージ）に表示',
     showOriginalOnStage: '元のスプライトの「%1」を実行画面（ステージ）に表示',
     stageColumn: '実行画面',
+    showInPanel: '「%1」を変数パネルに表示',
+    showOriginalInPanel: '元のスプライトの「%1」を変数パネルに表示',
+    panelColumn: 'パネル',
     local: 'スプライト', global: '作品', cloudVariable: 'クラウド変数', emptyCostumes: 'コスチュームがありません', emptySounds: '音がありません',
     emptyVariables: '変数やリストがありません', selectCostume: 'コスチュームを選択してください', selectSound: '音を選択してください',
     imageUnavailable: '画像を表示できません', waveformUnavailable: '波形を表示できません', waveform: '波形',
@@ -580,7 +588,7 @@ function ListPreview({id, value, editable, labels, onEdit}: {
     </div>;
 }
 
-type SortColumn = 'stageColumn' | 'type' | 'name' | 'value' | 'read' | 'write';
+type SortColumn = 'stageColumn' | 'panelColumn' | 'type' | 'name' | 'value' | 'read' | 'write';
 type SortDirection = 'ascending' | 'descending';
 type Sort = {column: SortColumn; direction: SortDirection};
 
@@ -609,6 +617,7 @@ const referenceCount = (variable: SpriteVariable) => (variable.accesses?.read ??
 function compareVariables(a: SpriteVariable, b: SpriteVariable, column: SortColumn, collator: Intl.Collator) {
     switch (column) {
     case 'stageColumn': return Number(Boolean(a.monitor?.visible)) - Number(Boolean(b.monitor?.visible));
+    case 'panelColumn': return Number(Boolean(a.panel?.visible)) - Number(Boolean(b.panel?.visible));
     case 'type': return Number(isList(a.value)) - Number(isList(b.value));
     case 'name': return collator.compare(variableName(a), variableName(b));
     case 'read':
@@ -835,6 +844,7 @@ function VariablePane({variables, editable, onWrite, onEdit, locale, properties,
         undefined : observationCandidates(document, global ? undefined : targetId);
     const showAccesses = variables.some(variable => variable.accesses);
     const showMonitors = variables.some(variable => variable.monitor);
+    const showPanels = variables.some(variable => variable.panel);
     const sorted = sort ? variables.slice().sort((a, b) =>
         (sort.direction === 'ascending' ? 1 : -1) * compareVariables(a, b, sort.column, collator)) : variables;
     const header = (column: SortColumn, className?: string) => <SortHeader label={labels[column]} className={className}
@@ -858,6 +868,7 @@ function VariablePane({variables, editable, onWrite, onEdit, locale, properties,
             </div>
             {variables.length ? <table className="tw-sprite-variables__table">
                 <thead><tr>
+                    {showPanels && header('panelColumn', 'tw-sprite-variables__monitor')}
                     {showMonitors && header('stageColumn', 'tw-sprite-variables__monitor')}
                     {header('type', 'tw-sprite-variables__type-cell')}{header('name')}{header('value')}
                     {showAccesses && header('read', 'tw-sprite-variables__references')}
@@ -869,7 +880,14 @@ function VariablePane({variables, editable, onWrite, onEdit, locale, properties,
                     const list = isList(value);
                     const inUse = referenceCount(variable) > 0;
                     const monitorLabel = (clone ? labels.showOriginalOnStage : labels.showOnStage).replace('%1', variableName(variable));
+                    const panelLabel = (clone ? labels.showOriginalInPanel : labels.showInPanel).replace('%1', variableName(variable));
                     return <tr key={variable.id}>
+                        {showPanels && <td className="tw-sprite-variables__monitor">
+                            {variable.panel && <input type="checkbox" data-variable-panel=""
+                                aria-label={panelLabel} title={panelLabel}
+                                checked={variable.panel.visible} disabled={!editable}
+                                onChange={event => variable.panel.setVisible(event.currentTarget.checked)} />}
+                        </td>}
                         {showMonitors && <td className="tw-sprite-variables__monitor">
                             {variable.monitor && <input type="checkbox"
                                 aria-label={monitorLabel} title={monitorLabel}
