@@ -204,7 +204,8 @@ const english = {
     stageColumn: 'Run view',
     showInPanel: 'Show %1 in the variable panel',
     showOriginalInPanel: 'Show the original sprite’s %1 in the variable panel',
-    panelColumn: 'Panel',
+    panelColumn: 'Show',
+    panelColumnTitle: 'Show in the variable panel',
     local: 'Sprite', global: 'Project', cloudVariable: 'Cloud variable', emptyCostumes: 'No costumes', emptySounds: 'No sounds',
     emptyVariables: 'No variables or lists', selectCostume: 'Select a costume', selectSound: 'Select a sound',
     imageUnavailable: 'Image unavailable', waveformUnavailable: 'Waveform unavailable', waveform: 'Waveform',
@@ -254,7 +255,8 @@ const japanese: typeof english = {
     stageColumn: '実行画面',
     showInPanel: '「%1」を変数パネルに表示',
     showOriginalInPanel: '元のスプライトの「%1」を変数パネルに表示',
-    panelColumn: 'パネル',
+    panelColumn: '表示',
+    panelColumnTitle: '変数パネルに表示',
     local: 'スプライト', global: '作品', cloudVariable: 'クラウド変数', emptyCostumes: 'コスチュームがありません', emptySounds: '音がありません',
     emptyVariables: '変数やリストがありません', selectCostume: 'コスチュームを選択してください', selectSound: '音を選択してください',
     imageUnavailable: '画像を表示できません', waveformUnavailable: '波形を表示できません', waveform: '波形',
@@ -848,6 +850,7 @@ function VariablePane({variables, editable, onWrite, onEdit, locale, properties,
     const sorted = sort ? variables.slice().sort((a, b) =>
         (sort.direction === 'ascending' ? 1 : -1) * compareVariables(a, b, sort.column, collator)) : variables;
     const header = (column: SortColumn, className?: string) => <SortHeader label={labels[column]} className={className}
+        title={column === 'panelColumn' ? labels.panelColumnTitle : undefined}
         direction={sort?.column === column ? sort.direction : undefined} onSort={direction => setSort({column, direction})} />;
     return <section className="tw-sprite-variables" aria-label={global ? labels.globalVariables : labels.spriteVariables}>
         <div className="tw-sprite-variables__scroll">
