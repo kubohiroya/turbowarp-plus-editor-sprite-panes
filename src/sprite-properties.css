@@ -67,7 +67,7 @@
     justify-self: start;
     border: 1px solid var(--ui-black-transparent, #7b8494);
     border-radius: .25rem;
-    color: var(--text-primary-transparent, #575e75);
+    color: color-mix(in srgb, var(--text-primary, #575e75) 75%, transparent);
     background: var(--input-background, #fff);
 }
 
