@@ -170,7 +170,7 @@
 }
 
 .tw-sprite-variables__table thead th {
-    color: var(--text-primary-transparent, #575e75);
+    color: color-mix(in srgb, var(--text-primary, #575e75) 75%, transparent);
     font-size: .8rem;
     font-weight: normal;
 }
@@ -666,7 +666,7 @@
 .tw-sprite-messages__empty,
 .tw-sprite-messages__hint {
     margin: 0;
-    color: var(--text-primary-transparent, #575e75);
+    color: color-mix(in srgb, var(--text-primary, #575e75) 75%, transparent);
     font-size: .82rem;
 }
 
@@ -682,7 +682,7 @@
 
 .tw-sprite-messages__diagram {
     --message-columns: minmax(7rem, 1fr) minmax(8rem, 1.4fr) minmax(7rem, 1fr);
-    --message-line: var(--text-primary-transparent, #575e75);
+    --message-line: color-mix(in srgb, var(--text-primary, #575e75) 75%, transparent);
     --message-accent: var(--looks-secondary, #855cd6);
     --message-branch: 1rem;
     margin: 0;
@@ -915,7 +915,7 @@
 
 .tw-sprite-variables__intro p {
     margin: .2rem 0;
-    color: var(--text-primary-transparent, #575e75);
+    color: color-mix(in srgb, var(--text-primary, #575e75) 75%, transparent);
     font-size: .85em;
 }
 
@@ -959,7 +959,7 @@
 .tw-sprite-functions__hint,
 .tw-sprite-functions__empty {
     margin: 0;
-    color: var(--text-primary-transparent, #575e75);
+    color: color-mix(in srgb, var(--text-primary, #575e75) 75%, transparent);
     font-size: .82rem;
 }
 
@@ -974,7 +974,7 @@
 
 .tw-sprite-functions__group {
     margin: .25rem 0 0;
-    color: var(--text-primary-transparent, #575e75);
+    color: color-mix(in srgb, var(--text-primary, #575e75) 75%, transparent);
     font-size: .75rem;
     font-weight: 600;
 }
@@ -1107,7 +1107,7 @@
 }
 
 .tw-sprite-functions__badge[data-unused] {
-    color: var(--text-primary-transparent, #575e75);
+    color: color-mix(in srgb, var(--text-primary, #575e75) 75%, transparent);
     background: transparent;
     border: 1px dashed var(--ui-black-transparent, #ccd5e2);
 }
@@ -1547,7 +1547,7 @@
 
 .tw-sprite-variables__temporary-hint,
 .tw-sprite-variables__temporary-empty {
-    color: var(--text-primary-transparent, #575e75);
+    color: color-mix(in srgb, var(--text-primary, #575e75) 75%, transparent);
     font-size: .85em;
 }
 
@@ -1568,7 +1568,7 @@
 }
 
 .tw-sprite-variables__temporary-owner {
-    color: var(--text-primary-transparent, #575e75);
+    color: color-mix(in srgb, var(--text-primary, #575e75) 75%, transparent);
     font-size: .8em;
 }
 
@@ -1581,7 +1581,7 @@
 }
 
 .tw-sprite-variables__temporary-unset {
-    color: var(--text-primary-transparent, #575e75);
+    color: color-mix(in srgb, var(--text-primary, #575e75) 75%, transparent);
     font-style: italic;
 }
 
@@ -1989,7 +1989,7 @@
 }
 
 .tw-sprite-messages__source-text {
-    color: var(--text-primary-transparent, #575e75);
+    color: color-mix(in srgb, var(--text-primary, #575e75) 75%, transparent);
 }
 
 /* The message pane shows what the target sends and what it receives on two tabs. */
@@ -2007,7 +2007,7 @@
     padding: .45rem .9rem;
     border: 1px solid transparent;
     border-radius: .4rem .4rem 0 0;
-    color: var(--text-primary-transparent, #575e75);
+    color: color-mix(in srgb, var(--text-primary, #575e75) 75%, transparent);
     background: transparent;
     font: inherit;
     font-weight: bold;
