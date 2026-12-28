@@ -34,7 +34,7 @@ const labels = {
         navigation: 'クローンを切り替える', original: '元のスプライト', count: (n: number) => `クローン ${n} 体`,
         clone: (n: number) => `クローン ${n}`, selected: (n: number) => `クローン ${n} を編集中`,
         previous: '前のクローン', next: '次のクローン', choose: 'クローン番号を選ぶ',
-        temporary: 'プロパティと変数の値の変更はこの実行中だけ有効',
+        temporary: 'プロパティと値の変更はこの実行中だけ有効',
         removed: 'クローンが消えたため、元のスプライトに戻りました。',
         actors: 'アクターを切り替える', chooseActor: 'アクターを選ぶ', actorPlaceholder: 'アクターを選ぶ…',
         actorSelected: (name: string) => `アクター「${name}」を編集中`
@@ -43,7 +43,7 @@ const labels = {
         navigation: 'Switch clones', original: 'Original sprite', count: (n: number) => `${n} clones`,
         clone: (n: number) => `Clone ${n}`, selected: (n: number) => `Editing clone ${n}`,
         previous: 'Previous clone', next: 'Next clone', choose: 'Choose clone number',
-        temporary: 'Property and variable value edits apply only to this run',
+        temporary: 'Property and value edits apply only to this run',
         removed: 'The clone disappeared. The original sprite is selected.',
         actors: 'Switch actors', chooseActor: 'Choose actor', actorPlaceholder: 'Choose an actor…',
         actorSelected: (name: string) => `Editing actor "${name}"`

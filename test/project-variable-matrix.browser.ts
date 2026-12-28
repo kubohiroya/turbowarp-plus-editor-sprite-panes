@@ -32,16 +32,16 @@ window.showVariables(false);
 
 test('variable rows distinguish a cloud flag from a cloud glyph and distinguish lists', async t => {
     const page = await openAssetPane(t, html);
-    const local = page.getByRole('region', {name: 'スプライト変数', exact: true});
-    await expect(local.getByText('このスプライト専用の変数です。')).toBeVisible();
+    const local = page.getByRole('region', {name: 'スプライト変数と定数', exact: true});
+    await expect(local.getByText('このスプライト専用の変数と、このスプライトのコードで定義した定数です。定数は作品全体で利用できます。')).toBeVisible();
     await expect(local.getByRole('cell', {name: '変数', exact: true})).toBeVisible();
     await expect(local.getByRole('rowheader')).toHaveText(['得点']);
     await expect(local.getByRole('img', {name: 'クラウド変数', exact: true})).toHaveCount(0);
     await expect(local.locator('.tw-sprite-variables__scope')).toHaveCount(0);
 
     await page.evaluate(() => (window as unknown as {showVariables(global: boolean): void}).showVariables(true));
-    const project = page.getByRole('region', {name: 'グローバル変数', exact: true});
-    await expect(project.getByText('このステージとすべてのスプライトで参照・利用できる変数です。')).toBeVisible();
+    const project = page.getByRole('region', {name: 'グローバル変数と定数', exact: true});
+    await expect(project.getByText('このステージとすべてのスプライトで参照・利用できる変数と定数です。')).toBeVisible();
     await expect(project.getByRole('rowheader')).toHaveText(['得点', '記録 ☁︎', '共有記録 ☁︎', '☁ メモ', 'リスト']);
     const cloud = project.getByRole('img', {name: 'クラウド変数', exact: true});
     await expect(cloud).toHaveCount(2);

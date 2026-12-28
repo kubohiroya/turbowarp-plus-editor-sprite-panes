@@ -265,7 +265,7 @@ test('the pane lists thread and runtime variables after the global variables', t
     }));
     const sections = [...container.querySelectorAll('section[data-temporary-scope]')];
     assert.deepEqual(sections.map(node => node.getAttribute('aria-label')), ['スレッド変数', 'ランタイム変数']);
-    assert.deepEqual(text(sections[0].querySelectorAll('thead th')), ['変数名', '定義した関数']);
+    assert.deepEqual(text(sections[0].querySelectorAll('thead th')), ['名前', '定義した関数']);
     assert.deepEqual(rows(sections[0]), [['i', 'jump (height)関数の外']]);
     // The defining column of thread variables has no count badge.
     assert.equal(sections[0].querySelector('.tw-sprite-variables__temporary-count'), null);
@@ -295,7 +295,7 @@ test('while paused, the pane shows each value with the thread that holds it', t 
     }));
     const section = container.querySelector('section[data-temporary-scope="thread"]');
     assert.equal(container.querySelector('section[data-temporary-scope="runtime"]'), null);
-    assert.deepEqual(text(section.querySelectorAll('thead th')), ['変数名', '定義した関数', '値']);
+    assert.deepEqual(text(section.querySelectorAll('thead th')), ['名前', '定義した関数', '値']);
     assert.deepEqual(rows(section), [
         ['i', '', 'Cat・スレッド 13Cat（クローン 2）・スレッド 45'],
         ['j', '', '未定義'],
@@ -317,7 +317,7 @@ test('the runtime variables show the functions that define, read and rewrite the
     }));
     const section = container.querySelector('section[data-temporary-scope="runtime"]');
     assert.deepEqual(text(section.querySelectorAll('thead th')),
-        ['変数名', '定義した関数', '参照している関数', '書き換えている関数']);
+        ['名前', '定義した関数', '参照している関数', '書き換えている関数']);
     // The reading and rewriting columns lead with how many functions they name; uses outside any
     // function are not counted.
     assert.deepEqual(rows(section), [['score', 'Catreset score', '0ステージ関数の外', '1Catadd (points)Cat関数の外']]);
@@ -393,7 +393,7 @@ test('each column header sorts the whole table, ascending and then descending', 
 
     // Before any choice, names written in the code come first.
     assert.deepEqual(names(), ['a', 'b', 'c']);
-    assert.deepEqual(text(section.querySelectorAll('thead th')), ['Variable name', 'Defined in', 'Read in', 'Changed in', 'Value']);
+    assert.deepEqual(text(section.querySelectorAll('thead th')), ['Name', 'Defined in', 'Read in', 'Changed in', 'Value']);
     press('Read in');
     assert.deepEqual(names(), ['c', 'a', 'b'], 'by how many functions read it');
     assert.deepEqual(sortState(), [['Read in', 'ascending']]);
@@ -405,8 +405,8 @@ test('each column header sorts the whole table, ascending and then descending', 
     assert.deepEqual(names(), ['a', 'b', 'c'], 'one rewriting function, then none');
     press('Value');
     assert.deepEqual(names(), ['a', 'b', 'c'], 'numbers in their numeric order');
-    press('Variable name');
-    press('Variable name');
+    press('Name');
+    press('Name');
     assert.deepEqual(names(), ['c', 'b', 'a']);
     press('Defined in');
     assert.deepEqual(names(), ['c', 'a', 'b'], 'no function, then Cat outside functions, then Cat reset');
@@ -505,7 +505,7 @@ test('extensions list their own variables on the stage, with values only while p
     });
     assert.equal(readTemporaryVariables(runtime, 'cat'), undefined, 'sprites do not list them');
     assert.deepEqual(readTemporaryVariables(runtime, 'stage'), {
-        paused: false, thread: [], extensions: [{id: 'kamishibai', title: '台本の変数', description: '物語変数です。'}]
+        paused: false, extensions: [{id: 'kamishibai', title: '台本の変数', description: '物語変数です。'}]
     });
     runtime.ioDevices.clock._paused = true;
     assert.deepEqual(readTemporaryVariables(runtime, 'stage').extensions, [{
@@ -536,4 +536,41 @@ test('a change in an extension variable during a pause is reported', async () =>
     await new Promise(resolve => setTimeout(resolve, 30));
     stop();
     assert.equal(calls, 2);
+});
+
+test('constants are listed with the variables: those of the code on a sprite, and all of them on the stage', t => {
+    const {runtime} = project({loaded: false});
+    Object.assign(runtime, {
+        ext_values: {getInspectorConstants: () => [
+            {name: 'limit', value: '5', targetId: 'cat', blockId: 'define-limit', read: 2},
+            {name: 'broken', targetId: 'stage', blockId: 'define-broken', read: 0}
+        ]},
+        ext_failing: {getInspectorConstants() {throw new Error('no');}}
+    });
+    const limit = {name: 'limit', value: '5', targetId: 'cat', blockId: 'define-limit', read: 2};
+    assert.deepEqual(readTemporaryVariables(runtime, 'cat'), {paused: false, constants: [limit]});
+    const targetName = runtime.getTargetById('cat').getName();
+    const stage = readTemporaryVariables(runtime, 'stage');
+    assert.deepEqual(stage, {paused: false, constants: [{...limit, targetName},
+        {name: 'broken', targetId: 'stage', blockId: 'define-broken', read: 0}]});
+
+    const opened: string[][] = [];
+    const container = render(t, React.createElement(SpriteAssetPane, {
+        kind: 'variables', locale: 'ja', editable: true, global: {canAddCloudVariable: true}, onWrite() {}, onEdit() {},
+        variables: [{id: 'v', name: 'score', value: 0}, {id: 'a', name: 'angle', value: 90}],
+        onOpenFunction: (targetId: string, blockId: string) => opened.push([targetId, blockId]),
+        temporaryVariables: stage
+    }));
+    assert.equal(container.querySelectorAll('table').length, 1);
+    assert.equal(container.querySelector('[data-temporary-scope]'), null);
+    const cells = (name: string) => text(container.querySelector(`[data-constant-name="${name}"]`).children);
+    assert.deepEqual(cells('limit'), ['定数', 'limit' + targetName, '5', '2', '', '定義を開く']);
+    assert.deepEqual(cells('broken'), ['定数', 'broken', '値なし', '0', '', '定義を開く']);
+    act(() => container.querySelector<HTMLButtonElement>('[data-constant-name="limit"] button').click());
+    assert.deepEqual(opened, [['cat', 'define-limit']]);
+
+    // Sorting mixes constants with variables.
+    const sort = [...container.querySelectorAll<HTMLButtonElement>('thead button')].find(button => button.textContent === '名前');
+    act(() => sort.click());
+    assert.deepEqual([...container.querySelectorAll('tbody th')].map(cell => cell.firstChild.textContent), ['angle', 'broken', 'limit', 'score']);
 });

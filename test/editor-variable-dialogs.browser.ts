@@ -39,7 +39,7 @@ const actionIcons = (dialog: Locator) => dialog.locator('button[data-dialog-acti
 
 test('local variable creation shares dialog icons and supports list-tab keyboard commands', {timeout: 30_000}, async t => {
     const page = await openAssetPane(t, html);
-    const pane = page.getByRole('region', {name: 'スプライト変数', exact: true});
+    const pane = page.getByRole('region', {name: 'スプライト変数と定数', exact: true});
     const create = page.getByRole('dialog', {name: '新しいスプライト変数', exact: true});
     const startCreate = () => pane.getByRole('button', {name: '新しいスプライト変数を追加', exact: true}).click();
     const variableTab = create.getByRole('tab', {name: '変数', exact: true});
@@ -78,7 +78,7 @@ test('local variable creation shares dialog icons and supports list-tab keyboard
 test('global creation describes port errors and resets the cloud choice between dialogs', {timeout: 30_000}, async t => {
     const page = await openAssetPane(t, html);
     await page.evaluate(() => (window as unknown as DialogHost).mountVariablePane(true));
-    const pane = page.getByRole('region', {name: 'グローバル変数', exact: true});
+    const pane = page.getByRole('region', {name: 'グローバル変数と定数', exact: true});
     const create = page.getByRole('dialog', {name: '新しいグローバル変数', exact: true});
     const startCreate = () => pane.getByRole('button', {name: '新しいグローバル変数を追加', exact: true}).click();
     const submitCreate = () => create.getByRole('button', {name: '作成', exact: true}).click();

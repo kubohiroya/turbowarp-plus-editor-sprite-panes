@@ -118,7 +118,7 @@ test('assets keep selection and dimensions while inactive; variables retain and 
 test('variable create, rename and delete open a Scratch-style modal dialog', async t => {
     const page = await openPage(t);
     await page.evaluate(() => window.variableEditing('ja'));
-    assert.deepEqual(await page.getByRole('columnheader').allTextContents(), ['種類', '変数名', '値', '操作']);
+    assert.deepEqual(await page.getByRole('columnheader').allTextContents(), ['種類', '名前', '値', '操作']);
     assert.equal(await page.getByRole('columnheader', {name: '操作', exact: true}).getByRole('button').count(), 0);
     const add = page.getByRole('button', {name: '新しいスプライト変数を追加'});
     const [table, addBox] = [await page.locator('.tw-sprite-variables__table').boundingBox(), await add.boundingBox()];

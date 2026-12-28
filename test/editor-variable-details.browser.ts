@@ -43,7 +43,7 @@ const readWrites = (page: Page) => page.evaluate(() =>
 
 test('mixed variable rows retain their previews, access counts and sorting', {timeout: 30_000}, async t => {
     const page = await openAssetPane(t, html);
-    const pane = page.getByRole('region', {name: 'スプライト変数', exact: true});
+    const pane = page.getByRole('region', {name: 'スプライト変数と定数', exact: true});
     const row = (label: string) => pane.getByRole('row').filter({has: page.getByRole('rowheader', {name: new RegExp(`^${label}(?: 変数名を変更)?$`)})});
     const colors = row('Colors');
     await expect(colors.getByRole('cell', {name: 'リスト', exact: true})).toBeVisible();
@@ -75,7 +75,7 @@ test('mixed variable rows retain their previews, access counts and sorting', {ti
 
 test('list editing cancels without writing and commits the edited items once', {timeout: 30_000}, async t => {
     const page = await openAssetPane(t, html);
-    const pane = page.getByRole('region', {name: 'スプライト変数', exact: true});
+    const pane = page.getByRole('region', {name: 'スプライト変数と定数', exact: true});
     const row = (label: string) => pane.getByRole('row').filter({has: page.getByRole('rowheader', {name: new RegExp(`^${label}(?: 変数名を変更)?$`)})});
     const colors = row('Colors');
     const edit = colors.getByRole('button', {name: '編集', exact: true});
