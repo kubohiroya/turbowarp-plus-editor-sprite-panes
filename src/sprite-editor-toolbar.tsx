@@ -163,16 +163,13 @@ export function SpriteEditorToolbar({viewId, locale, section, onSectionChange, i
     const touch = React.useRef(false);
     const japanese = /^ja(?:-|$)/i.test(locale);
     const labels = japanese ? {code: '自由配置', costumes: isStage ? '背景画像' : 'コスチューム画像', sounds: '音',
-        variables: isStage ? 'グローバル変数' : propertiesInVariables ? '変数' : 'スプライト変数', messages: 'メッセージ',
+        variables: propertiesInVariables ? 'プロパティ' : isStage ? 'グローバル変数と定数' : 'スプライト変数と定数', messages: 'メッセージ',
         functions: 'ハット・関数一覧', calls: '呼び出し関係'} :
         {code: 'Free layout', costumes: isStage ? 'Backdrops' : 'Costumes', sounds: 'Sounds',
-            variables: isStage ? 'Global Variables' : propertiesInVariables ? 'Variables' : 'Sprite Variables', messages: 'Messages',
+            variables: propertiesInVariables ? 'Properties' : isStage ? 'Global Variables and Constants' : 'Sprite Variables and Constants',
+            messages: 'Messages',
             functions: 'Hats and functions', calls: 'Calls'};
-    const variableHeading = !isStage && propertiesInVariables ?
-        (japanese ? 'スプライトのプロパティと変数' : 'Sprite Properties and Variables') :
-            labels.variables;
-    const heading = section === 'code' ? undefined : section === 'variables' ? variableHeading : labels[section];
-    const menuLabels = {...labels, variables: japanese && !isStage ? variableHeading : labels.variables};
+    const heading = section === 'code' ? undefined : labels[section];
     const menuId = viewId + '-section-labels';
 
     function cancelOpen() {
@@ -321,7 +318,7 @@ export function SpriteEditorToolbar({viewId, locale, section, onSectionChange, i
                     if (next === undefined) return;
                     event.preventDefault();
                     labelMenu.current?.querySelector<HTMLButtonElement>('[data-section="' + next + '"]')?.focus();
-                }}>{menuLabels[id]}</button>)}
+                }}>{labels[id]}</button>)}
         </div>}
         {(heading || search || actions) && <div className="tw-plus-sprite-toolbar-tools">
             {heading && <h2 className="tw-plus-sprite-toolbar-heading">{heading}</h2>}

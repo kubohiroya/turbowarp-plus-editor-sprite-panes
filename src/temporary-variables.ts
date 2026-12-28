@@ -120,9 +120,34 @@ export interface ExtensionVariableGroup {
     values?: readonly {name: string; value: string}[];
 }
 
+/** A constant an extension defines with a block. Its value is known without running the project. */
+export interface InspectorConstant {
+    name: string;
+    /** Absent when the definition has no value that can be read. */
+    value?: string;
+    /** The block that defines the constant, and the sprite or stage whose code holds it. */
+    targetId: string;
+    blockId: string;
+    /** How many blocks read the constant. */
+    read: number;
+}
+
+/** An extension instance (`runtime.ext_<id>`) whose blocks define constants for the whole project. */
+export interface InspectorConstantProvider {
+    getInspectorConstants(): readonly InspectorConstant[];
+}
+
+export interface DefinedConstant extends InspectorConstant {
+    /** The sprite that defines it, named where the stage lists the constants of the whole project. */
+    targetName?: string;
+}
+
 export interface TemporaryVariables {
     paused: boolean;
-    thread: readonly TemporaryVariable[];
+    /** Constants defined in the target's code or, for the stage, anywhere in the project. */
+    constants?: readonly DefinedConstant[];
+    /** Absent when the project does not use the Temporary Variables extension. */
+    thread?: readonly TemporaryVariable[];
     /** Runtime variables belong to the whole project, so only the stage lists them. */
     runtime?: readonly TemporaryVariable[];
     /** Variables that extensions provide, which belong to the whole project like runtime variables. */
@@ -190,6 +215,22 @@ export function readExtensionVariables(runtime: TemporaryVariablesRuntime, pause
         ...typeof list.description === 'string' && list.description && {description: list.description},
         ...paused && {values: Object.entries(list.variables ?? {}).map(([name, value]) => ({name, value: displayStructured(value)}))}
     }));
+}
+
+/** The constants that extensions define in the target's code. The stage lists those of the whole project. */
+export function readConstants(runtime: TemporaryVariablesRuntime, target: Target): DefinedConstant[] {
+    return Object.entries(runtime).flatMap(([key, extension]) => {
+        const provider = extension as Partial<InspectorConstantProvider> | null;
+        if (!key.startsWith(providerPrefix) || typeof provider?.getInspectorConstants !== 'function') return [];
+        try {
+            return provider.getInspectorConstants().filter(constant => target.isStage || constant.targetId === target.id)
+                .map(constant => ({...constant,
+                    ...constant.targetId !== target.id && {targetName: runtime.getTargetById(constant.targetId)?.getName()}}));
+        } catch {
+            // An extension that fails to answer is left out rather than breaking the pane.
+            return [];
+        }
+    });
 }
 
 /** The debugger pauses the project clock together with every thread. */
@@ -264,8 +305,8 @@ const belongsTo = (thread: Thread, target: Target) => Boolean(thread.target) &&
 /**
  * Lists the thread variables named in the target's code and, for the stage, the runtime variables
  * named anywhere in the project. While paused, it adds the values that exist at that moment,
- * including those whose names were built at run time. Returns undefined when the project does not
- * use the extension.
+ * including those whose names were built at run time. Adds the variables and constants that other
+ * extensions provide. Returns undefined when there is nothing to list.
  */
 export function readTemporaryVariables(runtime: TemporaryVariablesRuntime, targetId: string): TemporaryVariables | undefined {
     const target = runtime.getTargetById(targetId);
@@ -282,7 +323,8 @@ export function readTemporaryVariables(runtime: TemporaryVariablesRuntime, targe
     }
     const paused = isRuntimePaused(runtime);
     const extensions = target.isStage ? readExtensionVariables(runtime, paused) : [];
-    if (!used && !extension && !extensions.length) return undefined;
+    const constants = readConstants(runtime, target);
+    if (!used && !extension && !extensions.length && !constants.length) return undefined;
     let threadValues: Map<string, TemporaryVariableValue[]> | undefined;
     let runtimeValues: Map<string, TemporaryVariableValue[]> | undefined;
     if (paused) {
@@ -307,7 +349,8 @@ export function readTemporaryVariables(runtime: TemporaryVariablesRuntime, targe
     }
     return {
         paused,
-        thread: merge(threadUses, threadValues, 'thread'),
+        ...constants.length && {constants},
+        ...(used || extension) && {thread: merge(threadUses, threadValues, 'thread')},
         ...target.isStage && (used || extension) && {runtime: merge(runtimeUses, runtimeValues, 'runtime')},
         ...extensions.length && {extensions}
     };

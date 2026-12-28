@@ -5,7 +5,7 @@ import {PenIcon} from './pen-icon.tsx';
 import {observeTileNameTitles} from './native-tile-title.ts';
 import {SpritePropertiesPanel, type SpritePropertiesPanelProps} from './sprite-properties.tsx';
 import {PaneDialog, PaneDialogActions, useDialogIds} from './pane-dialog.tsx';
-import type {ExtensionVariableGroup, TemporaryVariable, TemporaryVariableFunction, TemporaryVariableOwner, TemporaryVariables} from './temporary-variables.ts';
+import type {DefinedConstant, ExtensionVariableGroup, TemporaryVariable, TemporaryVariableFunction, TemporaryVariableOwner, TemporaryVariables} from './temporary-variables.ts';
 import {BlockImage, hatName, type GetBlockImage} from './block-image.tsx';
 import {cloudVariablePrefix, type SpriteVariableEdit, type SpriteVariableEditError, type SpriteVariableValue, type SpriteListItem} from '@kubohiroya/turbowarp-plus-editor-project-model/sprite-variable-edit';
 
@@ -189,15 +189,15 @@ export interface SpriteVariablePaneProps extends PaneProps {
 export type SpriteAssetPaneProps = SpriteMediaPaneProps | SpriteVariablePaneProps;
 
 const english = {
-    costumes: 'Costumes', sounds: 'Sounds', name: 'Variable name', value: 'Value',
-    type: 'Type', variable: 'Variable', list: 'List',
+    costumes: 'Costumes', sounds: 'Sounds', name: 'Name', value: 'Value',
+    type: 'Type', variable: 'Variable', list: 'List', constant: 'Constant',
     editList: 'Edit', editListTitle: 'Edit list: %1', emptyList: 'Empty list',
     listItem: 'Item %1', moveUp: 'Move item %1 up', moveDown: 'Move item %1 down',
     deleteItem: 'Delete item %1', addItem: 'Add item', save: 'Save',
     moreItems: '+%1',
-    spriteVariables: 'Sprite Variables', globalVariables: 'Global Variables',
-    spriteDescription: 'These variables belong to this sprite.',
-    globalDescription: 'The stage and all sprites can use these variables.',
+    spriteVariables: 'Sprite Variables and Constants', globalVariables: 'Global Variables and Constants',
+    spriteDescription: 'Variables that belong to this sprite, and constants that its code defines. The whole project can use the constants.',
+    globalDescription: 'The stage and all sprites can use these variables and constants.',
     cloneDescription: 'Each clone has its own values for its sprite variables.',
     showOnStage: 'Show %1 in the Run view (Stage)',
     showOriginalOnStage: 'Show the original sprite’s %1 in the Run view (Stage)',
@@ -208,7 +208,7 @@ const english = {
     panelColumn: 'Show',
     panelColumnTitle: 'Show in the variable list',
     local: 'Sprite', global: 'Project', cloudVariable: 'Cloud variable', emptyCostumes: 'No costumes', emptySounds: 'No sounds',
-    emptyVariables: 'No variables or lists', selectCostume: 'Select a costume', selectSound: 'Select a sound',
+    emptyVariables: 'No variables, lists or constants', selectCostume: 'Select a costume', selectSound: 'Select a sound',
     imageUnavailable: 'Image unavailable', waveformUnavailable: 'Waveform unavailable', waveform: 'Waveform',
     seconds: 's', read: 'Read', write: 'Write',
     actions: 'Actions', addSprite: 'Add a new sprite variable', addGlobal: 'Add a new global variable',
@@ -238,18 +238,20 @@ const english = {
     referredInTitle: 'The functions (custom blocks) that read this runtime variable or ask whether it exists',
     rewrittenInTitle: 'The functions (custom blocks) that change or delete this runtime variable',
     functionCount: '%1 functions', openFunction: 'Open “%1” in the code', openScript: 'Open this script in the code',
-    extensionEmpty: 'No values at this pause.'
+    extensionEmpty: 'No values at this pause.',
+    openConstant: 'Open definition', openConstantTitle: 'Open the block that defines “%1” in the code',
+    constantUnset: 'No value', constantUnsetTitle: 'The definition needs typed text or another constant.'
 };
 const japanese: typeof english = {
-    costumes: 'コスチューム', sounds: '音', name: '変数名', value: '値',
-    type: '種類', variable: '変数', list: 'リスト',
+    costumes: 'コスチューム', sounds: '音', name: '名前', value: '値',
+    type: '種類', variable: '変数', list: 'リスト', constant: '定数',
     editList: '編集', editListTitle: 'リストを編集：%1', emptyList: '空のリスト',
     listItem: '項目 %1', moveUp: '項目 %1 を上に移動', moveDown: '項目 %1 を下に移動',
     deleteItem: '項目 %1 を削除', addItem: '項目を追加', save: '保存',
     moreItems: '+%1',
-    spriteVariables: 'スプライト変数', globalVariables: 'グローバル変数',
-    spriteDescription: 'このスプライト専用の変数です。',
-    globalDescription: 'このステージとすべてのスプライトで参照・利用できる変数です。',
+    spriteVariables: 'スプライト変数と定数', globalVariables: 'グローバル変数と定数',
+    spriteDescription: 'このスプライト専用の変数と、このスプライトのコードで定義した定数です。定数は作品全体で利用できます。',
+    globalDescription: 'このステージとすべてのスプライトで参照・利用できる変数と定数です。',
     cloneDescription: 'クローンのスプライト変数はそれぞれのクローンごとに別々の値を持ちます。',
     showOnStage: '「%1」を実行画面（ステージ）に表示',
     showOriginalOnStage: '元のスプライトの「%1」を実行画面（ステージ）に表示',
@@ -260,7 +262,7 @@ const japanese: typeof english = {
     panelColumn: '表示',
     panelColumnTitle: '「変数一覧」に表示',
     local: 'スプライト', global: '作品', cloudVariable: 'クラウド変数', emptyCostumes: 'コスチュームがありません', emptySounds: '音がありません',
-    emptyVariables: '変数やリストがありません', selectCostume: 'コスチュームを選択してください', selectSound: '音を選択してください',
+    emptyVariables: '変数・リスト・定数がありません', selectCostume: 'コスチュームを選択してください', selectSound: '音を選択してください',
     imageUnavailable: '画像を表示できません', waveformUnavailable: '波形を表示できません', waveform: '波形',
     seconds: '秒', read: '読み取り', write: '変更',
     actions: '操作', addSprite: '新しいスプライト変数を追加', addGlobal: '新しいグローバル変数を追加',
@@ -290,7 +292,9 @@ const japanese: typeof english = {
     referredInTitle: 'このランタイム変数を読む、または有無を調べるブロックがある関数（ブロック定義）',
     rewrittenInTitle: 'このランタイム変数を変える（〜ずつ変える）、または削除するブロックがある関数（ブロック定義）',
     functionCount: '関数 %1 個', openFunction: '「%1」をコードで開く', openScript: 'このスクリプトをコードで開く',
-    extensionEmpty: 'この一時停止の時点で値はありません。'
+    extensionEmpty: 'この一時停止の時点で値はありません。',
+    openConstant: '定義を開く', openConstantTitle: '「%1」を定義するブロックをコードで開く',
+    constantUnset: '値なし', constantUnsetTitle: '定義には、直接書いた文字かほかの定数を入れてください。'
 };
 const labelsFor = (locale: string) => /^ja(?:-|$)/i.test(locale) ? japanese : english;
 
@@ -630,13 +634,21 @@ function SortHeader({label, icon, direction, onSort, className, title}: {
     </th>;
 }
 
+/** A row of the table: a variable or list of Scratch, or a constant, which only its defining block changes. */
+type Row = SpriteVariable & {constant?: DefinedConstant};
+const constantRow = (constant: DefinedConstant): Row => ({
+    id: 'constant ' + constant.name, name: constant.name, value: constant.value ?? '', constant,
+    accesses: {read: constant.read, write: 0, open: noop}
+});
+const typeRank = (row: Row) => row.constant ? 2 : Number(isList(row.value));
+
 const referenceCount = (variable: SpriteVariable) => (variable.accesses?.read ?? 0) + (variable.accesses?.write ?? 0);
 
-function compareVariables(a: SpriteVariable, b: SpriteVariable, column: SortColumn, collator: Intl.Collator) {
+function compareVariables(a: Row, b: Row, column: SortColumn, collator: Intl.Collator) {
     switch (column) {
     case 'stageColumn': return Number(Boolean(a.monitor?.visible)) - Number(Boolean(b.monitor?.visible));
     case 'panelColumn': return Number(Boolean(a.panel?.visible)) - Number(Boolean(b.panel?.visible));
-    case 'type': return Number(isList(a.value)) - Number(isList(b.value));
+    case 'type': return typeRank(a) - typeRank(b);
     case 'name': return collator.compare(variableName(a), variableName(b));
     case 'read':
     case 'write': return (a.accesses?.[column] ?? 0) - (b.accesses?.[column] ?? 0);
@@ -860,11 +872,12 @@ function VariablePane({variables, editable, onWrite, onEdit, locale, properties,
     const selected = action && action.type !== 'create' ? variables.find(variable => variable.id === action.id) : undefined;
     const observations = typeof document === 'undefined' || clone || (!global && !targetId) ?
         undefined : observationCandidates(document, global ? undefined : targetId);
-    const showAccesses = variables.some(variable => variable.accesses);
+    const rows: readonly Row[] = [...variables, ...(temporaryVariables?.constants ?? []).map(constantRow)];
+    const showAccesses = rows.some(variable => variable.accesses);
     const showMonitors = variables.some(variable => variable.monitor);
     const showPanels = variables.some(variable => variable.panel);
-    const sorted = sort ? variables.slice().sort((a, b) =>
-        (sort.direction === 'ascending' ? 1 : -1) * compareVariables(a, b, sort.column, collator)) : variables;
+    const sorted = sort ? rows.slice().sort((a, b) =>
+        (sort.direction === 'ascending' ? 1 : -1) * compareVariables(a, b, sort.column, collator)) : rows;
     const header = (column: SortColumn, className?: string) => <SortHeader label={labels[column]} className={className}
         icon={columnIcons[column]}
         title={column === 'panelColumn' ? labels.panelColumnTitle : column === 'stageColumn' ? labels.stageColumnTitle : undefined}
@@ -882,11 +895,11 @@ function VariablePane({variables, editable, onWrite, onEdit, locale, properties,
                 <SpritePropertiesPanel targetId={targetId} values={properties} locale={locale}
                     disabled={!editable} nameReadOnly={clone} onChange={onWriteProperties} />}
             <div className="tw-sprite-variables__intro">
-                {!global && <h3>{labels.spriteVariables}</h3>}
+                <h3>{global ? labels.globalVariables : labels.spriteVariables}</h3>
                 <p>{global ? labels.globalDescription : labels.spriteDescription}</p>
                 {clone && <p>{labels.cloneDescription}</p>}
             </div>
-            {variables.length ? <table className="tw-sprite-variables__table">
+            {rows.length ? <table className="tw-sprite-variables__table">
                 <thead><tr>
                     {showPanels && header('panelColumn', 'tw-sprite-variables__monitor')}
                     {showMonitors && header('stageColumn', 'tw-sprite-variables__monitor')}
@@ -896,7 +909,28 @@ function VariablePane({variables, editable, onWrite, onEdit, locale, properties,
                     {onEdit && <th scope="col" className="tw-sprite-variables__actions-cell">{labels.actions}</th>}
                 </tr></thead>
                 <tbody>{sorted.map(variable => {
-                    const {value} = variable;
+                    const {value, constant} = variable;
+                    if (constant) return <tr key={variable.id} data-constant-name={constant.name}>
+                        {showPanels && <td className="tw-sprite-variables__monitor" />}
+                        {showMonitors && <td className="tw-sprite-variables__monitor" />}
+                        <td className="tw-sprite-variables__type-cell">{labels.constant}</td>
+                        <th scope="row">
+                            {constant.name}
+                            {constant.targetName !== undefined && <span className="tw-sprite-variables__scope">{constant.targetName}</span>}
+                        </th>
+                        <td>{constant.value === undefined ?
+                            <span className="tw-sprite-variables__temporary-unset" title={labels.constantUnsetTitle}>{labels.constantUnset}</span> :
+                            <output className="tw-sprite-variables__temporary-value">{constant.value}</output>}</td>
+                        <td className="tw-sprite-variables__references">{constant.read}</td>
+                        <td className="tw-sprite-variables__references" />
+                        {onEdit && <td className="tw-sprite-variables__actions-cell">
+                            {onOpenFunction && <div className="tw-sprite-variables__actions">
+                                <button type="button" className="tw-sprite-variables__action" disabled={!editable}
+                                    title={labels.openConstantTitle.replace('%1', constant.name)}
+                                    onClick={() => onOpenFunction(constant.targetId, constant.blockId)}>{labels.openConstant}</button>
+                            </div>}
+                        </td>}
+                    </tr>;
                     const list = isList(value);
                     const inUse = referenceCount(variable) > 0;
                     const monitorLabel = (clone ? labels.showOriginalOnStage : labels.showOnStage).replace('%1', variableName(variable));
@@ -960,8 +994,7 @@ function VariablePane({variables, editable, onWrite, onEdit, locale, properties,
                 <span className="tw-sprite-variables__add-label">{global ? labels.addGlobal : labels.addSprite}</span>
             </button>}
             {temporaryVariables && <>
-                {/* With only extension variables, the project does not use the Temporary Variables extension. */}
-                {(temporaryVariables.runtime || !temporaryVariables.extensions) &&
+                {temporaryVariables.thread &&
                 <TemporaryVariableSection scope="thread" variables={temporaryVariables.thread}
                     paused={temporaryVariables.paused} labels={labels} locale={locale} collator={collator}
                     onOpenFunction={editable ? onOpenFunction : undefined} getBlockImage={getBlockImage} />}

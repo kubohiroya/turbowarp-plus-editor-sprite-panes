@@ -32,9 +32,17 @@ test('the sections read scripts, then media, then data, with a line before each 
     const container = render(t, {propertiesInVariables: true});
     const buttons = [...container.querySelectorAll('[role="tab"]')];
     assert.deepEqual(buttons.map(button => button.getAttribute('aria-label')),
-        ['自由配置', 'ハット・関数一覧', '呼び出し関係', 'コスチューム画像', '音', '変数', 'メッセージ']);
+        ['自由配置', 'ハット・関数一覧', '呼び出し関係', 'コスチューム画像', '音', 'プロパティ', 'メッセージ']);
     assert.deepEqual(buttons.filter(button => button.hasAttribute('data-group-start')).map(button => button.getAttribute('aria-label')),
-        ['コスチューム画像', '変数']);
+        ['コスチューム画像', 'プロパティ']);
+});
+
+test('the panel of properties, variables and constants has one name for sprites and the stage', t => {
+    for (const isStage of [false, true]) for (const [locale, name] of [['ja', 'プロパティ'], ['en', 'Properties']]) {
+        const container = render(t, {propertiesInVariables: true, section: 'variables', isStage, locale});
+        assert.equal(container.querySelector('[role="tab"][data-section="variables"]').getAttribute('aria-label'), name);
+        assert.ok([...container.querySelectorAll('h2, [class*="heading"]')].some(node => node.textContent === name));
+    }
 });
 
 test('the section rail has no standalone inspector launcher when observation is available', t => {
