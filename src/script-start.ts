@@ -9,6 +9,9 @@ import {functionLabel} from './sprite-function-pane.tsx';
 /** The hat of the Named Functions extension: `define function [NAME] description [...] ...`. */
 export const namedFunctionOpcode = 'kubohiroyanamedfunctions_defineFunction';
 
+/** The hat of that extension that shows its arguments, and keeps what it defines in its mutation. */
+export const namedFunctionWithArgumentsOpcode = 'kubohiroyanamedfunctions_defineFunctionWithArguments';
+
 export type ScriptStartKind = 'hat' | 'function' | 'named-function';
 
 export interface ScriptStart {
@@ -34,7 +37,7 @@ export interface ScriptBlock {
     parent?: string | null;
     inputs?: Record<string, BlockInput>;
     fields?: Record<string, {value?: unknown}>;
-    mutation?: {proccode?: string; argumentnames?: string};
+    mutation?: {proccode?: string; argumentnames?: string; blockInfo?: {namedDefinition?: {name?: unknown}}};
 }
 
 export interface ScriptStartRuntime {
@@ -90,6 +93,10 @@ export function scriptStartOf(blocks: Record<string, ScriptBlock>, blockId: stri
     }
     if (top.opcode === namedFunctionOpcode) {
         return {id, opcode: top.opcode, kind: 'named-function', label: inputText(blocks, top, 'NAME') ?? '', text: []};
+    }
+    if (top.opcode === namedFunctionWithArgumentsOpcode) {
+        const name = top.mutation?.blockInfo?.namedDefinition?.name;
+        return {id, opcode: top.opcode, kind: 'named-function', label: typeof name === 'string' ? name : '', text: []};
     }
     return {id, opcode: top.opcode, kind: 'hat', text: fieldText(blocks, top)};
 }

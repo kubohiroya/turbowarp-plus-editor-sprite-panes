@@ -231,7 +231,9 @@ interface RuntimeBlock {
     fields?: Record<string, {id?: string; value?: unknown}>;
     mutation?: {proccode?: string; argumentnames?: string; warp?: string | boolean;
         /** What a named-functions call block with one input per argument calls. */
-        blockInfo?: {namedFunction?: {name?: unknown}}};
+        blockInfo?: {namedFunction?: {name?: unknown};
+            /** What a named-functions hat that shows its arguments defines. */
+            namedDefinition?: {name?: unknown; scope?: unknown; description?: unknown}}};
 }
 
 /** The parts of a VM target the reader uses: its blocks, and a name for global functions defined in it. */
@@ -297,18 +299,20 @@ function scanTarget(target: FunctionTarget, extensions: readonly string[]) {
     }
     const byName = new Map<string, Reading>();
     for (const block of Object.values(blocks)) {
-        if (block.topLevel === false || !named(block, 'defineFunction')) continue;
+        if (block.topLevel === false) continue;
+        const shown = named(block, 'defineFunctionWithArguments') ? block.mutation?.blockInfo?.namedDefinition ?? {} : undefined;
+        if (!shown && !named(block, 'defineFunction')) continue;
         // named-functions cannot call a hat whose NAME is not literal text either.
-        const name = literal(block, 'NAME')?.trim();
+        const name = shown ? String(shown.name ?? '').trim() : literal(block, 'NAME')?.trim();
         if (!name) continue;
-        const scope = block.fields?.SCOPE?.value;
+        const scope = shown ? shown.scope : block.fields?.SCOPE?.value;
         const fn = {
             id: block.id, kind: 'named' as const, proccode: name, argumentNames: [], warp: false,
             x: Number(block.x) || 0, y: Number(block.y) || 0, calls: 0, scriptCalls: 0, callees: [] as string[],
             uses: [] as FunctionUse[],
             // Hats saved before SCOPE existed are for all sprites.
             scope: scope === 'sprite' ? 'sprite' as const : 'global' as const,
-            description: literal(block, 'DESCRIPTION')?.trim() || undefined
+            description: (shown ? String(shown.description ?? '') : literal(block, 'DESCRIPTION'))?.trim() || undefined
         };
         functions.push(fn);
         if (!byName.has(name)) byName.set(name, fn);
