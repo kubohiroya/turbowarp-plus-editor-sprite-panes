@@ -494,6 +494,11 @@ test('named functions are read with Scratch functions, and calls between the two
         flag: {id: 'flag', opcode: 'event_whenflagclicked', topLevel: true},
         call: {id: 'call', opcode: 'kubohiroyanamedfunctions_callFunction', parent: 'flag', inputs: {NAME: input('call-name')}},
         ...text('call-name', 'greet', 'call'),
+        // A call with one input per argument carries the name in its mutation.
+        inputs: {id: 'inputs', opcode: 'kubohiroyanamedfunctions_callFunctionWithInputs', parent: 'flag',
+            mutation: {blockInfo: {namedFunction: {name: 'greet', parameters: []}}}},
+        // Without a saved name it calls nothing that can be listed.
+        nameless: {id: 'nameless', opcode: 'kubohiroyanamedfunctions_callFunctionWithInputs', parent: 'flag', mutation: {}},
         // Another extension's block of the same shape is not read unless asked for.
         other: {id: 'other', opcode: 'someoneelse_defineFunction', topLevel: true, inputs: {NAME: input('other-name')}},
         ...text('other-name', 'other', 'other')
@@ -501,8 +506,8 @@ test('named functions are read with Scratch functions, and calls between the two
     const byId = Object.fromEntries(data.functions.map(item => [item.id, item]));
     assert.deepEqual(Object.keys(byId).sort(), ['def', 'greet', 'old']);
     assert.deepEqual(byId.greet, {id: 'greet', kind: 'named', proccode: 'greet', argumentNames: [], warp: false, x: 10, y: 20,
-        calls: 2, scriptCalls: 1, callees: ['def'], scope: 'sprite', description: 'Says hello.',
-        uses: [{block: 'start', script: 'def'}, {block: 'call', script: 'flag'}]});
+        calls: 3, scriptCalls: 2, callees: ['def'], scope: 'sprite', description: 'Says hello.',
+        uses: [{block: 'start', script: 'def'}, {block: 'call', script: 'flag'}, {block: 'inputs', script: 'flag'}]});
     assert.equal(byId.old.scope, 'global');
     assert.equal(byId.old.calls, 1);
     assert.deepEqual(byId.def.callees.sort(), ['greet', 'old']);
