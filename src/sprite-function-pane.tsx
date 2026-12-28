@@ -229,7 +229,9 @@ interface RuntimeBlock {
     y?: number;
     inputs?: Record<string, {block?: string | null; shadow?: string | null}>;
     fields?: Record<string, {id?: string; value?: unknown}>;
-    mutation?: {proccode?: string; argumentnames?: string; warp?: string | boolean};
+    mutation?: {proccode?: string; argumentnames?: string; warp?: string | boolean;
+        /** What a named-functions call block with one input per argument calls. */
+        blockInfo?: {namedFunction?: {name?: unknown}}};
 }
 
 /** The parts of a VM target the reader uses: its blocks, and a name for global functions defined in it. */
@@ -321,6 +323,9 @@ function scanTarget(target: FunctionTarget, extensions: readonly string[]) {
         else {
             if (named(block, 'callFunction') || named(block, 'startFunction')) name = literal(block, 'NAME')?.trim();
             else if (named(block, 'callFunctionFromMenu')) name = String(block.fields?.FUNCTION?.value ?? '').trim();
+            else if (named(block, 'callFunctionWithInputs')) {
+                name = String(block.mutation?.blockInfo?.namedFunction?.name ?? '').trim();
+            }
             if (!name) continue;
             callee = byName.get(name);
         }
