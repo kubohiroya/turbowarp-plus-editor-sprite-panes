@@ -21,6 +21,9 @@ const blocks = {
     'add-description': text('Adds two numbers.'),
     'add-schema': text('{"type":"object"}'),
     'add-body': {opcode: 'event_broadcast', parent: 'add', inputs: {}},
+    shown: {opcode: 'kubohiroyanamedfunctions_defineFunctionWithArguments', parent: null, inputs: {ARG1: {block: 'shown-a', shadow: 'shown-a'}},
+        mutation: {blockInfo: {namedDefinition: {name: 'sum'}}}},
+    'shown-a': {opcode: 'kubohiroyanamedfunctions_namedArgument', parent: 'shown', inputs: {}},
     joined: {opcode: 'kubohiroyanamedfunctions_defineFunction', parent: null, inputs: {
         NAME: {block: 'joined-reporter', shadow: 'joined-name'}
     }},
@@ -36,6 +39,8 @@ test('a script starts with a hat, a function or a named function', () => {
     // A named function is told by its name, not by its description or schema.
     assert.deepEqual(scriptStartOf(blocks, 'add-body'),
         {id: 'add', opcode: 'kubohiroyanamedfunctions_defineFunction', kind: 'named-function', label: 'add', text: []});
+    assert.deepEqual(scriptStartOf(blocks, 'shown-a'),
+        {id: 'shown', opcode: 'kubohiroyanamedfunctions_defineFunctionWithArguments', kind: 'named-function', label: 'sum', text: []});
     assert.equal(scriptStartOf(blocks, 'joined').label, '', 'a name built at run time is not read');
     assert.equal(scriptStartOf(blocks, 'missing'), undefined);
 });

@@ -499,18 +499,26 @@ test('named functions are read with Scratch functions, and calls between the two
             mutation: {blockInfo: {namedFunction: {name: 'greet', parameters: []}}}},
         // Without a saved name it calls nothing that can be listed.
         nameless: {id: 'nameless', opcode: 'kubohiroyanamedfunctions_callFunctionWithInputs', parent: 'flag', mutation: {}},
+        // A hat that shows its arguments keeps its values in its mutation.
+        shown: {id: 'shown', opcode: 'kubohiroyanamedfunctions_defineFunctionWithArguments', topLevel: true, x: 5, y: 6,
+            mutation: {blockInfo: {namedDefinition: {name: ' sum ', scope: 'sprite', description: 'Adds.'}}}},
+        blank: {id: 'blank', opcode: 'kubohiroyanamedfunctions_defineFunctionWithArguments', topLevel: true, mutation: {}},
+        'to-sum': {id: 'to-sum', opcode: 'kubohiroyanamedfunctions_callFunctionWithInputs', parent: 'def',
+            mutation: {blockInfo: {namedFunction: {name: 'sum', parameters: []}}}},
         // Another extension's block of the same shape is not read unless asked for.
         other: {id: 'other', opcode: 'someoneelse_defineFunction', topLevel: true, inputs: {NAME: input('other-name')}},
         ...text('other-name', 'other', 'other')
     }}});
     const byId = Object.fromEntries(data.functions.map(item => [item.id, item]));
-    assert.deepEqual(Object.keys(byId).sort(), ['def', 'greet', 'old']);
+    assert.deepEqual(Object.keys(byId).sort(), ['def', 'greet', 'old', 'shown']);
+    assert.deepEqual(byId.shown, {id: 'shown', kind: 'named', proccode: 'sum', argumentNames: [], warp: false, x: 5, y: 6,
+        calls: 1, scriptCalls: 0, callees: [], scope: 'sprite', description: 'Adds.', uses: [{block: 'to-sum', script: 'def'}]});
     assert.deepEqual(byId.greet, {id: 'greet', kind: 'named', proccode: 'greet', argumentNames: [], warp: false, x: 10, y: 20,
         calls: 3, scriptCalls: 2, callees: ['def'], scope: 'sprite', description: 'Says hello.',
         uses: [{block: 'start', script: 'def'}, {block: 'call', script: 'flag'}, {block: 'inputs', script: 'flag'}]});
     assert.equal(byId.old.scope, 'global');
     assert.equal(byId.old.calls, 1);
-    assert.deepEqual(byId.def.callees.sort(), ['greet', 'old']);
+    assert.deepEqual(byId.def.callees.sort(), ['greet', 'old', 'shown']);
     assert.equal(functionLabel(byId.greet), 'greet');
 
     const composed = readTargetFunctions({id: 'cat', blocks: {_blocks: {
