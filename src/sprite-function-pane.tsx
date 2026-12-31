@@ -231,9 +231,9 @@ interface RuntimeBlock {
     fields?: Record<string, {id?: string; value?: unknown}>;
     mutation?: {proccode?: string; argumentnames?: string; warp?: string | boolean;
         /** What a named-functions call block with one input per argument calls. */
-        blockInfo?: {namedFunction?: {name?: unknown};
+        blockInfo?: {namedFunction?: {id?: unknown; name?: unknown};
             /** What a named-functions hat that shows its arguments defines. */
-            namedDefinition?: {name?: unknown; scope?: unknown; description?: unknown}}};
+            namedDefinition?: {id?: unknown; name?: unknown; scope?: unknown; description?: unknown}}};
 }
 
 /** The parts of a VM target the reader uses: its blocks, and a name for global functions defined in it. */
@@ -249,6 +249,12 @@ export interface FunctionTarget {
 }
 
 type Reading = SpriteFunction & {callees: string[]; uses: FunctionUse[]};
+
+/** Splits what a call names. A function with a unique id is named as `id:name`; any other text is a name. */
+function readFunctionKey(text: string): {id?: string; name: string} {
+    const found = /^([0-9a-f]{32}):(.*)$/su.exec(text);
+    return found ? {id: found[1], name: found[2]} : {name: text};
+}
 
 /** Every definition of one target, and every call in it with the script it sits in. */
 function scanTarget(target: FunctionTarget, extensions: readonly string[]) {
@@ -298,6 +304,8 @@ function scanTarget(target: FunctionTarget, extensions: readonly string[]) {
         if (!byCode.has(fn.proccode)) byCode.set(fn.proccode, fn);
     }
     const byName = new Map<string, Reading>();
+    /** The functions with a unique id, which calls name whatever the function is called. */
+    const byId = new Map<string, Reading>();
     for (const block of Object.values(blocks)) {
         if (block.topLevel === false) continue;
         const shown = named(block, 'defineFunctionWithArguments') ? block.mutation?.blockInfo?.namedDefinition ?? {} : undefined;
@@ -316,28 +324,35 @@ function scanTarget(target: FunctionTarget, extensions: readonly string[]) {
         };
         functions.push(fn);
         if (!byName.has(name)) byName.set(name, fn);
+        if (typeof shown?.id === 'string' && !byId.has(shown.id)) byId.set(shown.id, fn);
     }
     const definitions = new Map(functions.map(fn => [fn.id, fn]));
-    /** A call: a custom block found here, or a named function by its name, found here or not. */
-    const calls: {block: string; script: string; caller?: Reading; callee?: Reading; name?: string}[] = [];
+    /** A call: a custom block found here, or a named function by its id or name, found here or not. */
+    const calls: {block: string; script: string; caller?: Reading; callee?: Reading; name?: string; id?: string}[] = [];
     for (const block of Object.values(blocks)) {
         let callee: Reading | undefined;
         let name: string | undefined;
+        let id: string | undefined;
         if (block.opcode === 'procedures_call') callee = byCode.get(block.mutation?.proccode);
         else {
             if (named(block, 'callFunction') || named(block, 'startFunction')) name = literal(block, 'NAME')?.trim();
             else if (named(block, 'callFunctionFromMenu')) name = String(block.fields?.FUNCTION?.value ?? '').trim();
             else if (named(block, 'callFunctionWithInputs')) {
-                name = String(block.mutation?.blockInfo?.namedFunction?.name ?? '').trim();
+                const saved = block.mutation?.blockInfo?.namedFunction;
+                name = String(saved?.name ?? '').trim();
+                if (typeof saved?.id === 'string') id = saved.id;
             }
             if (!name) continue;
-            callee = byName.get(name);
+            const key = readFunctionKey(name);
+            name = key.name;
+            id ??= key.id;
+            callee = id ? byId.get(id) : byName.get(name);
         }
         if (!callee && !name) continue;
         const script = topOf(block.id);
-        calls.push({block: block.id, script, caller: definitions.get(script), callee, name});
+        calls.push({block: block.id, script, caller: definitions.get(script), callee, name, id});
     }
-    return {functions, byName, calls};
+    return {functions, byId, calls};
 }
 
 const targetName = (target: FunctionTarget) =>
@@ -360,14 +375,28 @@ export function readTargetFunctions(target: FunctionTarget,
     const own = scanTarget(target, extensions);
     const elsewhere = others.filter(other => other !== target && other.id !== target.id)
         .map(other => ({target: other, ...scanTarget(other, extensions)}));
-    // A name is unique among the global functions of a project, so each names one definition.
-    const globalsByName = new Map<string, {target: FunctionTarget; fn: Reading}>();
-    for (const other of elsewhere) {
-        for (const fn of other.functions) {
-            if (fn.kind === 'named' && fn.scope === 'global' && !globalsByName.has(fn.proccode)) {
-                globalsByName.set(fn.proccode, {target: other.target, fn});
-            }
+    // A name is unique among the global functions without an id; those with one may share it between sprites.
+    type Global = {target: FunctionTarget; fn: Reading};
+    const globalsById = new Map<string, Global>();
+    const legacyByName = new Map<string, Global>();
+    const withIdByName = new Map<string, Global[]>();
+    for (const {target: owner, functions, byId} of [{target, ...own}, ...elsewhere]) {
+        const ids = new Map([...byId].map(([id, fn]) => [fn, id]));
+        for (const fn of functions) {
+            if (fn.kind !== 'named' || fn.scope !== 'global') continue;
+            const id = ids.get(fn);
+            const global = {target: owner, fn};
+            if (id) {
+                if (!globalsById.has(id)) globalsById.set(id, global);
+                withIdByName.set(fn.proccode, [...withIdByName.get(fn.proccode) ?? [], global]);
+            } else if (!legacyByName.has(fn.proccode)) legacyByName.set(fn.proccode, global);
         }
+    }
+    /** The global function a call means that its own sprite does not define. A name that several have means none. */
+    function globalFor({id, name}: {id?: string; name?: string}): Global | undefined {
+        if (id) return globalsById.get(id);
+        const named = withIdByName.get(name) ?? [];
+        return legacyByName.get(name) ?? (named.length === 1 ? named[0] : undefined);
     }
     const globals = new Map<string, Reading & {owner: GlobalFunctionOwner}>();
     function globalNode(owner: FunctionTarget, fn: Reading) {
@@ -384,8 +413,8 @@ export function readTargetFunctions(target: FunctionTarget,
     }
 
     for (const call of own.calls) {
-        // A call by a name this target does not define reaches the global function of that name elsewhere.
-        const found = globalsByName.get(call.name);
+        // A call of a function this target does not define reaches the global one elsewhere.
+        const found = call.callee ? undefined : globalFor(call);
         const callee = call.callee ?? (found && globalNode(found.target, found.fn));
         if (!callee) continue;
         callee.calls++;
@@ -394,13 +423,12 @@ export function readTargetFunctions(target: FunctionTarget,
         else if (!call.caller.callees.includes(callee.id)) call.caller.callees.push(callee.id);
     }
     // Global functions elsewhere that call this target's global functions.
-    const ownGlobals = new Map(own.functions.filter(fn => fn.kind === 'named' && fn.scope === 'global')
-        .map(fn => [fn.proccode, fn]));
     for (const other of elsewhere) {
         for (const call of other.calls) {
             if (call.callee || !call.caller || call.caller.kind !== 'named' || call.caller.scope !== 'global') continue;
-            const callee = ownGlobals.get(call.name);
-            if (!callee) continue;
+            const found = globalFor(call);
+            if (found?.target !== target) continue;
+            const callee = found.fn;
             const caller = globalNode(other.target, call.caller);
             if (!caller.callees.includes(callee.id)) caller.callees.push(callee.id);
         }
