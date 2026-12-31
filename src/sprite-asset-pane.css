@@ -212,7 +212,8 @@
     opacity: 1;
 }
 
-.tw-sprite-variables__sort:hover path,
+/* A class and not `path`: the browser would style every block shape under the pointer again whenever it moves. */
+.tw-sprite-variables__sort:hover .tw-sprite-variables__sort-arrow,
 .tw-sprite-variables__sort path[data-active="true"] {
     opacity: 1;
 }

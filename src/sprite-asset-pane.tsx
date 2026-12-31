@@ -627,8 +627,8 @@ function SortHeader({label, icon, direction, onSort, className, title}: {
             onClick={() => onSort(direction === 'ascending' ? 'descending' : 'ascending')}>
             {icon ?? label}
             <svg viewBox="0 0 10 16" aria-hidden="true" focusable="false">
-                <path d="M1 6 5 1l4 5Z" data-active={direction === 'ascending'} />
-                <path d="m1 10 4 5 4-5Z" data-active={direction === 'descending'} />
+                <path className="tw-sprite-variables__sort-arrow" d="M1 6 5 1l4 5Z" data-active={direction === 'ascending'} />
+                <path className="tw-sprite-variables__sort-arrow" d="m1 10 4 5 4-5Z" data-active={direction === 'descending'} />
             </svg>
         </button>
     </th>;
