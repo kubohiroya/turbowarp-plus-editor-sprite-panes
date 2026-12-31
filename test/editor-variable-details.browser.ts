@@ -3,7 +3,7 @@
 // The original test license is retained; see LICENSE.GPL-3.0 in this directory.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {expect, type Page} from '@playwright/test';
+import {expect, type Locator, type Page} from '@playwright/test';
 import {openAssetPane} from './asset-pane-browser-host.ts';
 import {dialogFrameImports} from './dialog-frame-browser-routes.ts';
 
@@ -71,6 +71,10 @@ test('mixed variable rows retain their previews, access counts and sorting', {ti
     await kind.getByRole('button').click();
     await expect(kind).toHaveAttribute('aria-sort', 'descending');
     await expect(pane.getByRole('rowheader')).toHaveText(['Colors', 'Count']);
+    // Both arrows show clearly while the header is pointed at; otherwise only the one in use does.
+    const arrows = (header: Locator) => header.locator('path').evaluateAll(paths => paths.map(path => getComputedStyle(path).opacity));
+    await reads.getByRole('button').hover();
+    assert.deepEqual([await arrows(reads), await arrows(kind)], [['1', '1'], ['0.55', '1']]);
 });
 
 test('list editing cancels without writing and commits the edited items once', {timeout: 30_000}, async t => {
