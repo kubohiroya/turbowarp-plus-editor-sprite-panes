@@ -579,6 +579,31 @@ test('global functions of other sprites join the reading with the links into and
     assert.deepEqual(own.functions.find(fn => fn.id === 'caller').callees, ['mine']);
 });
 
+test('functions with a unique id are counted by it, not by a name that several sprites use', () => {
+    const [one, two] = ['1', '2'].map(digit => digit.repeat(32));
+    const hat = (id: string, name: string, unique?: string, scope = 'global') => ({[id]: {id, opcode: `${N}_defineFunctionWithArguments`, topLevel: true,
+        mutation: {blockInfo: {namedDefinition: {name, scope, ...(unique ? {id: unique} : {})}}}}});
+    const inputs = (id: string, name: string, unique: string, parent: string) => ({[id]: {id, opcode: `${N}_callFunctionWithInputs`, parent,
+        mutation: {blockInfo: {namedFunction: {id: unique, name, parameters: []}}}}});
+    const menu = (id: string, value: string, parent: string) => ({[id]: {id, opcode: `${N}_callFunctionFromMenu`, parent, fields: {FUNCTION: {value}}}});
+    const cat = {id: 'cat', getName: () => 'Cat', blocks: {_blocks: {...hat('cat-add', 'add', one), ...inputs('own', 'add', one, 'cat-add')}}};
+    const dog = {id: 'dog', getName: () => 'Dog', blocks: {_blocks: {...hat('dog-add', 'add', two), ...inputs('other', 'add', one, 'dog-add'),
+        ...menu('menu', `${one}:add`, 'dog-add')}}};
+    const bird = {id: 'bird', getName: () => 'Bird', blocks: {_blocks: {...hat('fly', 'fly', undefined, 'sprite'), ...callFunction('by-name', 'add', 'fly')}}};
+    const all = [cat, dog, bird];
+    const read = (target: typeof cat | typeof dog | typeof bird, others: object[] = all) => {
+        const {functions, globals = []} = readTargetFunctions(target, {others: others as never});
+        return [...functions, ...globals].map(({id, calls, callees}) => [id, calls, callees]);
+    };
+    assert.deepEqual(read(cat), [['cat-add', 1, ['cat-add']], ['dog:dog-add', 0, ['cat-add']]]);
+    assert.deepEqual(read(dog), [['dog-add', 0, ['cat:cat-add']], ['cat:cat-add', 2, []]]);
+    // By name it could be either, unless a third has no id.
+    assert.deepEqual(read(bird), [['fly', 0, []]]);
+    const stage = {id: 'stage', isStage: true, getName: () => 'Stage', blocks: {_blocks: hat('old', 'add')}};
+    assert.deepEqual(read(bird, [...all, stage]), [['fly', 0, ['stage:old']], ['stage:old', 1, []]]);
+    assert.deepEqual(read(bird, [cat, bird]), [['fly', 0, ['cat:cat-add']], ['cat:cat-add', 1, []]]);
+});
+
 test('the call graph draws global functions grey, naming the sprite of one defined elsewhere', t => {
     const opened: string[] = [];
     const {container} = render(t, {
