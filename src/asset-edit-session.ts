@@ -36,7 +36,7 @@ export function trackCostumeImages(vm: ImageVM): () => void {
     const previousImage = Object.getOwnPropertyDescriptor(vm, 'onCostumeImageUpdate');
     const previousSvg = Object.getOwnPropertyDescriptor(vm, '_updateSvg');
     const updateSvg = vm._updateSvg;
-    const image = (costume: object) => commitCostumeImage(costume);
+    const image = (costume: object) => tracking.get(vm) === dispose ? commitCostumeImage(costume) : () => false;
     function svg(this: ImageVM, costume: object | undefined, ...rest: unknown[]) {
         if (costume && tracking.get(vm) === dispose) commitCostumeImage(costume);
         return updateSvg!.call(this, costume, ...rest);
