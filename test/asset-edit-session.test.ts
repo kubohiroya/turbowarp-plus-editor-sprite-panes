@@ -216,3 +216,19 @@ test('a later wrapper remains active when image tracking stops', () => {
     assert.equal(vm._updateSvg(costume), 'original');
     assert.equal(current(), true);
 });
+
+test('a retained image callback cannot invalidate a later edit after release', () => {
+    const vm: {onCostumeImageUpdate?: typeof commitCostumeImage} = {};
+    const release = trackCostumeImages(vm);
+    const stale = vm.onCostumeImageUpdate!;
+    vm.onCostumeImageUpdate = image => stale(image);
+    release();
+    const image = {}, current = commitCostumeImage(image);
+    assert.equal(vm.onCostumeImageUpdate(image)(), false);
+    const next = trackCostumeImages(vm);
+    assert.equal(stale(image)(), false);
+    assert.equal(current(), true);
+    assert.equal(vm.onCostumeImageUpdate(image)(), true);
+    assert.equal(current(), false);
+    next();
+});
