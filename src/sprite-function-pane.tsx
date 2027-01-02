@@ -1,3 +1,5 @@
+import type {ScriptEndpoint, ScriptRelationKind, ScriptRelation} from '@kubohiroya/turbowarp-plus-editor-project-model/script-relations';
+export type {ScriptEndpoint, ScriptRelationKind, ScriptRelation} from '@kubohiroya/turbowarp-plus-editor-project-model/script-relations';
 import React from 'react';
 import {PlusDialogActions, PlusDialogFrame} from '@kubohiroya/turbowarp-plus-editor-windows';
 import {readMessageCallGraph, type MessageCallGraph, type MessageCallGraphScript} from './message-call-graph.ts';
@@ -95,23 +97,6 @@ export interface FunctionPaneData {
     scriptRelations?: readonly ScriptRelation[];
     /** Names and positions of the scripts referred to by `scriptRelations`. */
     scripts?: readonly GraphScript[];
-}
-
-export interface ScriptEndpoint {
-    targetId: string;
-    blockId: string;
-    scriptId: string;
-}
-
-export type ScriptRelationKind = 'function' | 'message' | 'reference';
-
-export interface ScriptRelation {
-    kind: ScriptRelationKind;
-    source: ScriptEndpoint;
-    destination?: ScriptEndpoint;
-    label: string;
-    wait: boolean;
-    unresolved?: 'dynamic' | 'missing' | 'ambiguous';
 }
 
 export interface GraphScript {
