@@ -17,6 +17,10 @@ const files = new Map([
     ['/dist/sprite-function-pane.js', fileURLToPath(new URL('../dist/sprite-function-pane.js', import.meta.url))],
     ['/dist/operation-history.js', fileURLToPath(new URL('../dist/operation-history.js', import.meta.url))],
     ['/dist/history-button.js', fileURLToPath(new URL('../dist/history-button.js', import.meta.url))],
+    ['/project-scripts.js', path.join(path.dirname(messageScanner), 'project-scripts.js')],
+    ['/dist/call-graph-geometry.js', fileURLToPath(new URL('../dist/call-graph-geometry.js', import.meta.url))],
+    ['/dist/call-graph-layout.js', fileURLToPath(new URL('../dist/call-graph-layout.js', import.meta.url))],
+    ['/dist/call-graph-viewport.js', fileURLToPath(new URL('../dist/call-graph-viewport.js', import.meta.url))],
     ['/src/sprite-editor-toolbar.css', fileURLToPath(new URL('../src/sprite-editor-toolbar.css', import.meta.url))],
     ['/src/sprite-asset-pane.css', fileURLToPath(new URL('../src/sprite-asset-pane.css', import.meta.url))]
 ]);

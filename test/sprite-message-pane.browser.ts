@@ -7,6 +7,7 @@ import {chromium} from '@playwright/test';
 import {dialogFrameImports, dialogFrameRoute} from './dialog-frame-browser-routes.ts';
 
 const require = createRequire(import.meta.url);
+const messageScanner = require.resolve('@kubohiroya/turbowarp-plus-editor-project-model/project-messages');
 const origin = 'http://sprite-message-pane.test';
 // The message pane is mounted on its own, outside `.tw-sprite-variables`, as the Editor mounts it.
 const html = `<!doctype html>
@@ -41,7 +42,8 @@ async function openPage(t) {
         ['/block-image.js', new URL('../dist/block-image.js', import.meta.url)],
         ['/pane-dialog.js', new URL('../dist/pane-dialog.js', import.meta.url)],
         ['/sprite-message-pane.js', new URL('../dist/sprite-message-pane.js', import.meta.url)],
-        ['/project-messages.js', require.resolve('@kubohiroya/turbowarp-plus-editor-project-model/project-messages')],
+        ['/project-messages.js', messageScanner],
+        ['/project-scripts.js', path.join(path.dirname(messageScanner), 'project-scripts.js')],
         ['/sprite-asset-pane.css', new URL('../src/sprite-asset-pane.css', import.meta.url)],
         ['/dialog-styles.css', require.resolve('@kubohiroya/turbowarp-plus-editor-windows/styles.css')],
         ...['react', 'react-dom'].map(name => [

@@ -7,6 +7,7 @@ import {chromium, expect, type Page} from '@playwright/test';
 import {dialogFrameImports, dialogFrameRoute} from './dialog-frame-browser-routes.ts';
 
 const require = createRequire(import.meta.url);
+const messageScanner = require.resolve('@kubohiroya/turbowarp-plus-editor-project-model/project-messages');
 const origin = 'http://sprite-function-pane.test';
 const html = `<!doctype html>
 <meta charset="utf-8">
@@ -123,7 +124,8 @@ async function openPage(t: TestContext): Promise<Page> {
     page.on('pageerror', error => errors.push(error.message));
     t.after(() => assert.deepEqual(errors, [], 'the mounted graph has no browser errors'));
     const routes = new Map([
-        ['/project-messages.js', require.resolve('@kubohiroya/turbowarp-plus-editor-project-model/project-messages')],
+        ['/project-messages.js', messageScanner],
+        ['/project-scripts.js', path.join(path.dirname(messageScanner), 'project-scripts.js')],
         ['/sprite-asset-pane.css', new URL('../src/sprite-asset-pane.css', import.meta.url)],
         ...['react', 'react-dom'].map(name => [
             `/${name}.umd.js`, path.join(path.dirname(require.resolve(name + '/package.json')), 'umd', name + '.development.js')
