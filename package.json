@@ -10,6 +10,10 @@
     "url": "git+https://github.com/kubohiroya/turbowarp-plus-editor-sprite-panes.git"
   },
   "exports": {
+    "./asset-edit-session": {
+      "types": "./dist/asset-edit-session.d.ts",
+      "default": "./dist/asset-edit-session.js"
+    },
     "./operation-history": {
       "types": "./dist/operation-history.d.ts",
       "default": "./dist/operation-history.js"
