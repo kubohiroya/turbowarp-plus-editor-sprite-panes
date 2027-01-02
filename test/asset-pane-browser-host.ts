@@ -8,6 +8,7 @@ import {chromium, type Page} from '@playwright/test';
 import {dialogFrameRoute} from './dialog-frame-browser-routes.ts';
 
 const require = createRequire(import.meta.url);
+const variableEdit = require.resolve('@kubohiroya/turbowarp-plus-editor-project-model/sprite-variable-edit');
 const origin = 'http://sprite-asset-pane.test';
 
 export async function openAssetPane(t: TestContext, html: string): Promise<Page> {
@@ -23,7 +24,8 @@ export async function openAssetPane(t: TestContext, html: string): Promise<Page>
         ['/sprite-editor-toolbar.css', new URL('../src/sprite-editor-toolbar.css', import.meta.url)],
         ['/block-image.js', new URL('../dist/block-image.js', import.meta.url)],
         ['/pane-dialog.js', new URL('../dist/pane-dialog.js', import.meta.url)],
-        ['/sprite-variable-edit.js', require.resolve('@kubohiroya/turbowarp-plus-editor-project-model/sprite-variable-edit')],
+        ['/sprite-variable-edit.js', variableEdit],
+        ['/clone-variable.js', path.join(path.dirname(variableEdit), 'clone-variable.js')],
         ['/native-tile-title.js', new URL('../dist/native-tile-title.js', import.meta.url)],
         ['/sprite-properties.js', new URL('../dist/sprite-properties.js', import.meta.url)],
         ['/sprite-asset-pane.css', new URL('../src/sprite-asset-pane.css', import.meta.url)],
